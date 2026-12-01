@@ -1,0 +1,57 @@
+snapshot_id: example-2026-11-draft
+checkpoint: {id: unverified, config_sha256: unverified}
+facts:
+  - id: model.name
+    value: Example model
+    display: Example model
+    spoken: Example model
+    kind: concept
+    status: draft
+    visibility: public
+  - id: model.parameter_count
+    value: 347472384
+    unit: parameters
+    display: 347.47 million parameters
+    spoken: three hundred forty-seven million parameters
+    kind: implemented
+    status: draft
+    visibility: public
+  - id: architecture.layer_count
+    value: 30
+    display: thirty
+    spoken: thirty
+    kind: implemented
+    status: draft
+    visibility: public
+    evidence: {type: model_config, ref: config.json#n_layers, checkpoint: unverified}
+  - id: architecture.local_layers
+    value: 24
+    display: twenty-four
+    spoken: twenty-four
+    kind: implemented
+    status: draft
+    visibility: public
+    evidence: {type: model_config, ref: config.json#local_layers, checkpoint: unverified}
+  - id: architecture.global_layers
+    value: 6
+    display: six
+    spoken: six
+    kind: implemented
+    status: draft
+    visibility: public
+    evidence: {type: model_config, ref: config.json#global_layers, checkpoint: unverified}
+  - id: training.tokens_total
+    value: pending
+    display: pending
+    spoken: pending
+    kind: measured
+    status: draft
+    visibility: public
+    evidence: {type: training_log, ref: pending, checkpoint: unverified}
+  - id: context.target
+    value: pending
+    display: pending
+    spoken: pending
+    kind: target
+    status: draft
+    visibility: public

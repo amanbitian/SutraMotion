@@ -1,0 +1,17 @@
+{
+  "series": "talenttensor_deep_dive",
+  "episode": 1,
+  "episodes": 1,
+  "title": "How TalentTensor Works",
+  "style": {
+    "preset": "blueprint",
+    "background": "#122534",
+    "accent": "#78DED0"
+  },
+  "style_name": "",
+  "formats": [
+    "youtube"
+  ],
+  "source": "authored",
+  "footage": false
+}

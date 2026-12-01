@@ -1,0 +1,13 @@
+# Short hardware tests verified these cards. Parallel production requires the longer benchmark.
+enabled: true
+cards:
+  r9700: {uuid: GPU-32de153ecb669b37, name_hint: R9700, vram_gb_hint: 32}
+  rx9070xt: {uuid: GPU-22e846565625f27a, name_hint: RX 9070 XT, vram_gb_hint: 16}
+roles:
+  video_youtube: {card: r9700, fallback: cpu}
+  video_reel: {card: rx9070xt, fallback: cpu}
+training_claim_file: /run/user/1000/sutramotion-training.json
+legacy_training_lock: /run/user/1000/sutramotion-training.lock
+thermal_pause_c: 85
+poll_seconds: 10
+concurrent_lanes_allowed: false

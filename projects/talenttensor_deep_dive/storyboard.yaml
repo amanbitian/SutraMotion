@@ -1,0 +1,1507 @@
+scenes:
+- id: scene_01
+  chapter: 1. A hiring puzzle
+  params:
+    cards:
+    - Chapter 1. A hiring puzzle
+    - Architecture and training deep dive
+    layout: focus
+    math_diagram:
+      kind: flow
+      labels:
+      - Python · 5 years required
+      - Python · 6 years documented
+      - AWS · evidence missing
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: A teammate slides two lines across the desk. The brief asks for five years of Python and 
+      experience running systems on AWS. The résumé documents six years of Python, but says only that the 
+      candidate worked on a cloud migration. Is that enough? We can underline Python in green. What color do
+      we give AWS? Amber, for evidence missing. It would be a mistake to use red for “the candidate has 
+      never done it.” A résumé doesn't tell us everything a person knows.
+  - cue: explain
+    id: explanation
+    text: Talent Tensor is designed to help structure this kind of reading. The example is fictional, 
+      including any model outputs we sketch. We'll follow the same question into a small language model, lay
+      out its thirty blocks, and see how they learn. Finally we'll ask what evidence would let us trust its 
+      score. The handbook describes a configured design, implemented paths, estimates and experiments. We'll
+      keep each claim attached to the kind of evidence behind it.
+  template: Explainer
+  title: How TalentTensor Works
+- id: scene_02
+  chapter: 1. A hiring puzzle
+  params:
+    cards:
+    - A hiring puzzle
+    layout: focus
+    math_diagram:
+      kind: routes
+      labels:
+      - Résumé + hiring brief
+      - Shared Transformer
+      - Relevance
+      - Extraction
+      - Classification
+      details:
+      - Score a candidate against a brief
+      - Read fields into structured JSON
+      - Assign a document label
+    visual_beats:
+    - {cue: establish, at: 0.0, phrase: Relevance takes, focus: 0.20, text: Score the candidate against this query}
+    - {cue: establish, at: 0.40, phrase: Extraction puts, focus: 0.40, text: Extract the facts the résumé gives us}
+    - {cue: establish, at: 0.75, phrase: Classification uses, focus: 0.62, text: Assign a label from the same model}
+    - {cue: explain, at: 0.0, focus: 1.0, text: One backbone supports all three outputs}
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Relevance takes a hiring query and a candidate record together. Change the role from backend 
+      engineering to database administration and the same résumé can receive a different score. Extraction 
+      puts the résumé into a structured record. For our example it can return Python, six years, and a cloud
+      migration, without filling in the provider. Classification uses the same token interface for selected 
+      labels. Dedicated task markers tell the same decoder which operation to perform.
+  - cue: explain
+    id: explanation
+    text: A conventional ranker or a small cross encoder is worth comparing for scoring alone. This decoder 
+      can score and generate structured answers with shared weights. Scratch training gives the project 
+      control over the tokenizer, attention pattern and output contract. Fine tuning a pretrained model like
+      Qwen three point five four B may reach usable quality sooner. The design asks whether the smaller 
+      model can deliver enough task quality at lower repeated inference cost. Baselines are how we answer 
+      that.
+  template: Explainer
+  title: One backbone, several jobs
+- id: scene_03
+  chapter: 1. A hiring puzzle
+  params:
+    cards:
+    - A hiring puzzle
+    layout: focus
+    math_diagram:
+      kind: flow
+      labels:
+      - Data preparation
+      - Packed token shards
+      - Train and calibrate
+      - Serve
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: First comes the data preparation repository. Its job is to turn resumes, job descriptions and 
+      other text into validated, versioned training material. Separate raw material from released artifacts.
+      Normalize and redact where applicable, remove duplicates, coordinate split membership, and pack 
+      examples with stable identities. The shard digest identifies the prepared data used by a run. A 
+      different digest can mean a different experiment even if the trainer settings match.
+  - cue: explain
+    id: explanation
+    text: The model repository consumes the packer output. Its model config specifies tensor shapes. Its 
+      stage configs specify which data, objective and checkpoint are used. After training, validation fits 
+      the decision policy. At serving time the same tokenizer and prompt builder feed the model. Keep this 
+      chain visible in the corner while we zoom into each link. An apparently tiny mismatch in a token map 
+      or split can invalidate a much larger training run.
+  template: Explainer
+  title: From two repositories to an answer
+- id: scene_04
+  chapter: 2. From letters to vectors
+  params:
+    cards:
+    - Chapter 2. From letters to vectors
+    layout: focus
+    math_diagram:
+      kind: tokens
+      labels:
+      - Characters
+      - Recurring pairs
+      - Learned pieces
+      - Integer IDs
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Start with the words Python services. Imagine isolating small pieces, counting neighboring pairs 
+      across a corpus, and merging frequent neighbors. Repeat and you build a vocabulary that can spend a 
+      single slot on common fragments. This is the idea behind byte pair encoding. Talent Tensor uses a 
+      thirty two thousand entry Sentence Piece B P E vocabulary. Frequent terms can fit in a few pieces, 
+      while a rare tool name can be built out of pieces the model has seen.
+  - cue: explain
+    id: explanation
+    text: The little pieces on screen are schematic. A real token breakdown comes from the saved tokenizer, 
+      and word boundaries, spaces and punctuation can be encoded inside pieces. B P E makes successive 
+      merges. WordPiece chooses merges by a different scoring rule. Unigram starts with candidate pieces and
+      prunes them under a probabilistic model. Character and byte approaches keep the vocabulary small and 
+      tend to spend more positions. Byte fallback gives unusual input a representation even if the main 
+      learned pieces do not cover it.
+  template: Explainer
+  title: Watch the tokenizer learn a merge
+- id: scene_05
+  chapter: 2. From letters to vectors
+  params:
+    cards:
+    - From letters to vectors
+    layout: focus
+    math_diagram:
+      kind: flow
+      labels:
+      - Multilingual names
+      - Rare skill names
+      - PDF text
+      - Round-trip checks
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: A tokenizer decides how much of a document fits before the first transformer block runs. Let 
+      unfamiliar job titles or technical identifiers split into many tiny pieces and the same record 
+      consumes more of the context. The vocabulary has a budget. Giving many slots to rare skills can reduce
+      space for common pieces in other languages. Once a model has learned what each integer means, changing
+      the vocabulary order without moving the associated rows scrambles its dictionary.
+  - cue: explain
+    id: explanation
+    text: Test typical and upper percentile tokens per résumé, job description and language. Inspect rare 
+      tool names, Unicode, mixed scripts, whitespace, long PDFs and corrupted text. Decode after encoding 
+      and check against the intended normalization. Look at fallbacks, special marker collisions and how 
+      many documents are truncated. Placeholder fields for names, emails, phones and URLs should stay 
+      consistent with the data preparation and the saved vocabulary. These tests tell us about segmentation 
+      and coverage. The downstream benchmark tells us how well the model uses those pieces.
+  template: Explainer
+  title: Test the tokenizer before training
+- id: scene_06
+  chapter: 2. From letters to vectors
+  params:
+    cards:
+    - From letters to vectors
+    layout: focus
+    math_diagram:
+      kind: tokens
+      labels:
+      - Task relevance
+      - Query
+      - Candidate
+      - Answer
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Start with the beginning of sequence marker. Add the relevance task marker and the query marker, 
+      then the brief. Add the candidate marker, the résumé and the answer marker. The answer region is where
+      the labeled result belongs. For extraction, switch to the extraction task marker and the résumé 
+      marker. Classification has its own task marker. The two verdicts, the opening and closing think 
+      markers, and a separator round out the twelve task control tokens alongside the standard beginning, 
+      end and padding markers.
+  - cue: explain
+    id: explanation
+    text: Their strings and integer IDs must match in the packer and the server. Even if padding shares an 
+      end token ID, its mask must describe padding. The relevance builder caps the query at two thousand 
+      forty eight tokens. It reserves space for fixed markers and the suffix before allocating the rest to 
+      the candidate, and rejects a request with fewer than sixteen positions left for the candidate. The 
+      answer train mask excludes the prompt through the answer marker. End of sequence helps teach the 
+      generated answer where to stop.
+  template: Explainer
+  title: The punctuation that drives the model
+- id: scene_07
+  chapter: 2. From letters to vectors
+  params:
+    cards:
+    - From letters to vectors
+    layout: focus
+    math_diagram:
+      kind: matrix
+      labels:
+      - 'E: 32,000 × 1,024'
+      - 'IDs: B × T'
+      - 'Hidden: B × T × 1,024'
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Think of the learned embedding as a giant table. Token thirteen points to row thirteen, whichever 
+      piece the real tokenizer assigned there. Each row contains one thousand twenty four numbers. For a 
+      batch of B sequences, each T positions long, the integer array has B by T entries. Gathering the 
+      embedding rows adds a hidden axis. The hybrid preset multiplies the input embeddings by the square 
+      root of the hidden width, which here is thirty two, setting the input scale before the first block.
+  - cue: explain
+    id: explanation
+    text: Each vocabulary piece starts with the same learned row wherever it appears. Layer outputs add 
+      context. The vector for “cloud” can change depending on whether the résumé says cloud engineer or 
+      cloud certification. A pooled résumé vector for retrieval would be a separate design. This model 
+      scores using the contextual hidden state at the answer boundary.
+  template: Explainer
+  title: Find one row, then move a vector
+- id: scene_08
+  chapter: 2. From letters to vectors
+  params:
+    cards:
+    - From letters to vectors
+    layout: focus
+    math_diagram:
+      kind: matrix
+      labels:
+      - 32,768,000 weights
+      - Row lookup
+      - Hidden · E transposed
+      - Vocabulary logits
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Multiply each final hidden vector by the transpose of the same embedding table. The result 
+      contains a logit for each of thirty two thousand possible next tokens. Weight tying reuses all thirty 
+      two million, seven hundred sixty eight thousand entries instead of learning another equally sized 
+      table. The fast classifier needs just two rows of that table, so it can take two dot products and 
+      leave the full vocabulary projection unused on that path.
+  - cue: explain
+    id: explanation
+    text: The table is about nine point four percent of all model parameters. Its BF sixteen weights occupy 
+      sixty two and a half mebibytes. A single full sixty four K sequence of hidden vectors occupies one 
+      hundred twenty eight mebibytes at that precision, before forward workspaces and any extra training 
+      activations. More vocabulary entries add rows. Changing the hidden width ripples outward into 
+      attention and feed forward projections. Untying the output would buy separate parameters at the cost 
+      of another full table.
+  template: Explainer
+  title: The table does double duty
+- id: scene_09
+  chapter: 3. Take one transformer block apart
+  params:
+    cards:
+    - Chapter 3. Take one transformer block apart
+    layout: focus
+    math_diagram:
+      kind: stack
+      labels:
+      - 5 local blocks + 1 global
+      - Repeat × 5
+      - Final RMSNorm
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Watch the hidden stream pass through thirty blocks. Five local blocks are followed by one global 
+      block, and that six block group repeats five times. Each block uses the same structural recipe, with 
+      its own learned weights. At the end, a final root mean square normalization conditions the output. The
+      model is a dense, causal, decoder only transformer. The positions are processed in parallel during 
+      training or prefill, under a mask that blocks future positions.
+  - cue: explain
+    id: explanation
+    text: Dense means all thirty blocks transform the stream. Grouped query heads share keys and values 
+      within attention. The gating inside the feed forward layer multiplies channels. Neither is expert 
+      routing. An encoder can read both directions for a stand alone classification task. An encoder decoder
+      separates input encoding from output decoding. Here one autoregressive backbone lets us both compute a
+      verdict from a prefix and carry on into generated JSON.
+  template: Explainer
+  title: What the thirty blocks contain
+- id: scene_10
+  chapter: 3. Take one transformer block apart
+  params:
+    cards:
+    - Take one transformer block apart
+    layout: focus
+    math_diagram:
+      kind: fork
+      labels:
+      - Hidden stream
+      - Attention branch + residual
+      - GeGLU branch + residual
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Follow a single input vector. Make a normalized copy, use it for attention, normalize the 
+      attention result, and add that result back to the untouched stream. Then make another normalized copy 
+      of the updated stream, send it into the feed forward network, normalize that result, and add it back 
+      again. This pre and post pattern is commonly called sandwich normalization. The skip paths preserve an
+      additive route that gradients can follow across depth.
+  - cue: explain
+    id: explanation
+    text: Root mean square normalization computes the square, averages over channels, and divides by the 
+      square root of that average plus a small stabilizer. It has learned scaling and does not subtract the 
+      mean as layer normalization does. The aim is to control scale without erasing direction. Separate 
+      query and key normalization controls the projected head vectors before attention, helping keep the dot
+      product logits well behaved.
+  template: Explainer
+  title: The residual highway
+- id: scene_11
+  chapter: 3. Take one transformer block apart
+  params:
+    cards:
+    - Take one transformer block apart
+    layout: focus
+    math_diagram:
+      kind: matrix
+      labels:
+      - 'X: B × T × 1,024'
+      - 'QKV: B × T × 1,536'
+      - 'Q: 8 × 128 / K, V: 2 × 128 each'
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: The matrix on screen accepts one thousand twenty four channels and emits one thousand five hundred
+      thirty six. Split the output into a query group of one thousand twenty four, a key group of two 
+      hundred fifty six, and a value group of two hundred fifty six. Reshape and rearrange the axes. Queries
+      become B by eight by T by one hundred twenty eight. Keys and values each become B by two by T by one 
+      hundred twenty eight.
+  - cue: explain
+    id: explanation
+    text: A query asks which previous positions contain useful information. A key is the address used to 
+      calculate a match. A value carries the information we mix. These are learned projections of the same 
+      incoming hidden stream. A query from near the answer marker can assign some weight to “six years,” 
+      some to “Python,” and some to “cloud.” Its attention output is one hundred twenty eight channels. Put 
+      eight outputs side by side to get one thousand twenty four, then apply the output projection so the 
+      result can be added to the residual stream.
+  template: Explainer
+  title: Split the fused projection
+- id: scene_12
+  chapter: 3. Take one transformer block apart
+  params:
+    cards:
+    - Take one transformer block apart
+    layout: focus
+    math_diagram:
+      kind: grid
+      labels:
+      - Query · Key
+      - Divide by √128
+      - Mask
+      - Softmax
+      - Weighted Values
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: For a chosen query head and position, take the dot product with each allowed key. Divide by the 
+      square root of the head dimension. Mask out illegal positions before applying softmax. Softmax turns 
+      the remaining scores into positive weights that sum to one. Multiply each value vector by its weight 
+      and add. This is one row of scaled dot product attention.
+  - cue: explain
+    id: explanation
+    text: Picture the matrix with query positions down the left and key positions across the top. When the 
+      query moves down a row, one more past token becomes available. Future positions stay dark. Restrict 
+      the history to the last one thousand twenty four positions and the lit triangular area becomes a band 
+      near the diagonal. A global layer keeps the whole causal triangle. Inspecting an attention weight can 
+      tell us where one head looked in this illustrative calculation. The benchmark still has to establish 
+      whether the decision used the right evidence.
+  template: Explainer
+  title: Attention, calculated one row at a time
+- id: scene_13
+  chapter: 3. Take one transformer block apart
+  params:
+    cards:
+    - Take one transformer block apart
+    layout: focus
+    math_diagram:
+      kind: groups
+      labels:
+      - 8 Query heads
+      - 2 Key / Value heads
+      - 4 queries share each pair
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Imagine four readers working from one set of reference sheets, and another four working from a 
+      second set. The readers ask different questions. They share the sheets. With eight query heads split 
+      into groups of four, two key value heads supply the matching key and value vectors. Ordinary eight 
+      head multihead attention would keep eight such heads. A one head multiquery model would share a single
+      pair across all eight.
+  - cue: explain
+    id: explanation
+    text: Relative to ordinary multihead attention, the two heads need one quarter of the persistent key 
+      value storage at matched dimensions. Multiquery would use an eighth. The query heads still make their 
+      own comparisons, so sharing doesn't divide all attention operations by four. The normal next token or 
+      supervised gradient trains these projections. Native masked grouped attention can avoid materializing 
+      four copies of each pair. When a kernel fails its shape or backward probe, expanding keys and values 
+      lets a compatible fallback perform the same calculation.
+  template: Explainer
+  title: Eight queries, two sets of keys and values
+- id: scene_14
+  chapter: 3. Take one transformer block apart
+  params:
+    cards:
+    - Take one transformer block apart
+    layout: focus
+    math_diagram:
+      kind: rotation
+      labels:
+      - Q and K pairs
+      - Rotate by position
+      - Local base 10,000 / Global base 1,000,000
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Draw two arrows on the plane. The model groups the coordinates of each query and key into pairs 
+      like these. For each pair it computes an angle from token position and a frequency. Rotate the query 
+      and key before taking their dot product. Moving both positions by the same amount cancels the common 
+      rotation. The angular difference lets the score depend on their relative positions. Values are not 
+      rotated by this operation.
+  - cue: explain
+    id: explanation
+    text: Talent Tensor uses rotary frequencies with base ten thousand in local layers and one million in 
+      global layers. The base changes how quickly different coordinate pairs rotate. The position signal 
+      lives in the attention calculation. A learned absolute position table would use a separate row for 
+      every position. Rotary embeddings instead compute angles from a formula, so adding positions doesn't 
+      add trainable rows. Training and testing still have to establish that the model can use the new 
+      distances.
+  template: Explainer
+  title: Position is a turn, not another row
+- id: scene_15
+  chapter: 3. Take one transformer block apart
+  params:
+    cards:
+    - Take one transformer block apart
+    layout: focus
+    math_diagram:
+      kind: fork
+      labels:
+      - 1,024
+      - Gate 2,560 + Up 2,560
+      - GELU(gate) × Up
+      - 1,024
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Attention mixes information between tokens. The feed forward network transforms the channels of 
+      each token. Take another one thousand twenty four number vector. A combined projection produces five 
+      thousand one hundred twenty channels. Split it in two. Apply the tanh approximation to the GELU 
+      activation on the gate half. Multiply the resulting gate and the up half coordinate by coordinate. 
+      Project the two thousand five hundred sixty element result down to one thousand twenty four.
+  - cue: explain
+    id: explanation
+    text: Visualize a gate value close to zero turning down a channel, while other channels pass more 
+      strongly. This is a smooth operation learned end to end. It runs on each token and at every layer. 
+      Because there are three large matrices at these widths, the feed forward network holds most of the 
+      weights. With multiple experts the architecture would have separately parameterized branches and a 
+      learned routing choice, which has different utilization and parallelism concerns.
+  template: Explainer
+  title: GeGLU makes the channels interact
+- id: scene_16
+  chapter: 3. Take one transformer block apart
+  params:
+    cards:
+    - Take one transformer block apart
+    layout: focus
+    math_diagram:
+      kind: bars
+      labels:
+      - GeGLU 235.9M
+      - Attention 78.6M
+      - Tied vocabulary 32.8M
+      - Norms 0.13M
+      values:
+      - 235.9
+      - 78.6
+      - 32.8
+      - 0.132
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Count the entries of the fused query key value matrix and the output matrix. One thousand twenty 
+      four times one thousand five hundred thirty six, plus one thousand twenty four squared, gives two 
+      million six hundred twenty one thousand four hundred forty attention weights per block. The fused gate
+      and up matrix and the down matrix add seven million eight hundred sixty four thousand three hundred 
+      twenty. The normalization scales add four thousand three hundred fifty two per block.
+  - cue: explain
+    id: explanation
+    text: Multiply by thirty. Add the shared embedding and the final one thousand twenty four normalization 
+      scales. The exact total is three hundred forty seven million, four hundred seventy two thousand, three
+      hundred eighty four. About two thirds are in the feed forward networks. Compare the twelve point six 
+      million smoke model, the hundred fifty three million smaller preset, the default, and the six hundred 
+      forty three million larger preset. The repository also includes a near size all global control with 
+      twenty eight layers. A thirty layer matched thought experiment is a separate comparison. More heads or
+      higher width can help, but require controlled cost and quality measurements.
+  template: Explainer
+  title: Where all 347,472,384 numbers live
+- id: scene_17
+  chapter: 3. Take one transformer block apart
+  params:
+    cards:
+    - Take one transformer block apart
+    layout: focus
+    math_diagram:
+      kind: stack
+      labels:
+      - 2,000 · Python evidence
+      - Local neighborhoods
+      - Global causal bridge
+      - 55,000 · Answer
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Return to the résumé. Suppose supporting evidence appears near position two thousand and the 
+      answer marker is at fifty five thousand. A single local layer can only directly read its recent 
+      window. Each local layer can carry forward representations its predecessors have already mixed, but 
+      accessing a very distant position through only these layers takes a long route. A global layer makes a
+      direct causal connection possible. Five global layers place these chances regularly through the 
+      network, with a global layer at the very end.
+  - cue: explain
+    id: explanation
+    text: A sixty four K context defines up to sixty five thousand five hundred thirty six total positions. 
+      Increasing the limit to one hundred twenty eight K would require checking positional behavior, 
+      training distribution, masks, cache, kernels, real serving capacity and long distance accuracy. We 
+      could test headwise or elementwise attention gates, value residual connections, or no positional 
+      encoding in global layers. The handbook records these as disabled ablation switches. Each changes the 
+      computation and the current Gemma three compatible GGUF exporter cannot represent those variants 
+      without further work.
+  template: Explainer
+  title: A shortcut from position 2,000 to 55,000
+- id: scene_18
+  chapter: 4. Follow the verdict out of the model
+  params:
+    cards:
+    - Chapter 4. Follow the verdict out of the model
+    layout: focus
+    math_diagram:
+      kind: fork
+      labels:
+      - Answer hidden state
+      - Relevant logit / Not-relevant logit
+      - Sigmoid(gap ÷ temperature)
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: We have reached the answer marker. Take the last hidden vector and compute just the two verdict 
+      dot products in single precision. Subtract the not relevant logit from the relevant logit, divide by a
+      positive temperature and apply a sigmoid. A positive gap points toward relevant. A zero gap is one 
+      half. Temperature controls how steeply the score moves away from one half. The decision threshold is a
+      separate validation choice. With a fixed positive temperature the order of the logits is preserved.
+  - cue: explain
+    id: explanation
+    text: The fast path takes one forward pass over the prompt. It doesn't decode a token by sampling the 
+      whole vocabulary, and it avoids the vocabulary projection at every earlier position. Score the same 
+      candidate against different queries and you can get different results because the hidden state is 
+      contextual. In our fictional diagram the AWS requirement remains unconfirmed. A production result must
+      be judged against labeled evidence and a calibrated decision policy.
+  template: Explainer
+  title: Fast mode needs two logits
+- id: scene_19
+  chapter: 4. Follow the verdict out of the model
+  params:
+    cards:
+    - Follow the verdict out of the model
+    layout: focus
+    math_diagram:
+      kind: fork
+      labels:
+      - Shared backbone
+      - Extract JSON / Explain a verdict / Think then decide
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: For extraction we start with the extraction and résumé markers. The model scores the vocabulary, 
+      emits one token, and then repeats with the new token in context until a stop condition. Braces, keys 
+      and values are all text tokens. The data packer's canonical answer schema and a validator enforce what
+      the resulting fields mean. Our fictional JSON shouldn't list AWS from the job brief, or convert a 
+      vague cloud migration into a verified credential.
+  - cue: explain
+    id: explanation
+    text: Explain extends the scored prompt into a short decision rationale. Think produces an explicitly 
+      bounded intermediate span, closes that span, then reads its verdict and can emit an explanation. The 
+      handbook's example trace checks Python before noting missing AWS evidence. We can teach the format 
+      with supervised targets. A plausible explanation may still be wrong, so evidence spans, schema checks,
+      and human review matter. Under the configured path these phases can keep the original cache, avoiding 
+      a second prefill.
+  template: Explainer
+  title: Extraction, Explain, and Think
+- id: scene_20
+  chapter: 4. Follow the verdict out of the model
+  params:
+    cards:
+    - Follow the verdict out of the model
+    layout: focus
+    math_diagram:
+      kind: cache
+      labels:
+      - Prefill once
+      - Local rolling buffer / Global history
+      - Decode new positions
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Imagine building a card index for each layer. In prefill we process the entire prefix. During 
+      generation we compute the new position's projections and reuse earlier keys and values. The local 
+      layers keep recent entries in in-place ring buffers. When the buffer fills, new keys and values 
+      replace the oldest entries. Global layers retain the whole prefix and the added tokens. The 
+      implementation tracks positions and row lengths, which matter when rows in a batch differ.
+  - cue: explain
+    id: explanation
+    text: Per position per layer, two tensors times two heads times one hundred twenty eight channels times 
+      two bytes is one thousand twenty four bytes. Five full histories at sixty five thousand five hundred 
+      thirty six positions cost three hundred twenty mebibytes. Twenty five local windows of one thousand 
+      twenty four cost twenty five more. Together that's three hundred forty five. The same shape with 
+      thirty global layers holds nineteen hundred twenty mebibytes. That's about five point six times the 
+      cache storage. Batch growth, padding and runtime allocations still matter.
+  template: Explainer
+  title: How to remember a prefix cheaply
+- id: scene_21
+  chapter: 4. Follow the verdict out of the model
+  params:
+    cards:
+    - Follow the verdict out of the model
+    layout: focus
+    math_diagram:
+      kind: bars
+      labels:
+      - Hybrid KV · MiB
+      - All-global KV · MiB
+      values:
+      - 345.0
+      - 1920.0
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: The context window counts all input and output positions. A think budget caps the generated 
+      intermediate text inside that window. At budget zero the fast path can read the verdict without 
+      generating a trace. One hundred twenty eight and two hundred fifty six make progressively more room. 
+      The latter is the handbook's provisional default. Five hundred twelve and one thousand twenty four are
+      possible comparisons, with a cost in latency and a risk of repetition. Track decision quality as well 
+      as time and available space.
+  - cue: explain
+    id: explanation
+    text: Persistent cache, attention scratch, and thinking tokens are three different quantities. A larger 
+      think budget lets decode take more steps. It doesn't introduce an extra memory bank. Fused attention 
+      can avoid writing the full square attention matrix to memory. At sixty four K, even one such BF 
+      sixteen matrix for one head would occupy eight gibibytes. Tiling saves that materialization. Global 
+      attention still has quadratic arithmetic as context grows.
+  template: Explainer
+  title: The clock and the memory budget
+- id: scene_22
+  chapter: 5. Make the weights learn
+  params:
+    cards:
+    - Chapter 5. Make the weights learn
+    layout: focus
+    math_diagram:
+      kind: loss
+      labels:
+      - The candidate uses
+      - Python
+      - CE = −ln P(target)
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: At position one the model reads “The” and predicts “candidate.” At the next it reads the prefix 
+      “The candidate” and predicts “uses.” The target is the next token, or the input shifted one position. 
+      One packed window can provide thousands of such targets after masks and boundaries are applied. 
+      Causality prevents the target from leaking into the hidden state that predicts it. Teacher forcing 
+      means the prefix supplied at a position comes from the known text during training.
+  - cue: explain
+    id: explanation
+    text: Cross entropy is the negative natural log of the probability assigned to the correct next token. 
+      Give Python twenty percent and the loss is about one point six one. Give it eighty percent and the 
+      loss is about zero point two two. As target probability climbs, the penalty falls. Sum or average the 
+      losses over eligible positions under the configured normalization. In supervised training the prompt 
+      still informs attention while only the selected answer positions supply targets.
+  template: Explainer
+  title: The next word is its own teacher
+- id: scene_23
+  chapter: 5. Make the weights learn
+  params:
+    cards:
+    - Make the weights learn
+    layout: focus
+    math_diagram:
+      kind: flow
+      labels:
+      - Initialize
+      - Forward
+      - Shift + CE
+      - Backward
+      - Reduce
+      - Update
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: The model starts with every trainable tensor already allocated and randomly initialized as 
+      appropriate. It knows very little about the hiring example. A forward pass predicts; a backward pass 
+      computes how the loss changes with the weights. Micro batches accumulate gradients without holding the
+      whole effective batch's activations simultaneously. Clip extreme gradients. In a two device run the 
+      replicas reduce their gradients for a consistent update. Through repeated updates we change the 
+      values, while the number of parameters stays fixed.
+  - cue: explain
+    id: explanation
+    text: Muon applies Newton Schulz steps to eligible two dimensional transformer update matrices, with 
+      fused matrices split into logical query, key, value or gate and up pieces. Adam W updates embeddings, 
+      norms and other designated weights with adaptive moments and decoupled decay. Warmup, stable learning 
+      and decay govern the update magnitude. Stage one sets three hundred warmup steps and a fifteen percent
+      decay fraction. NorMuon is an optional optimizer experiment. Compare loss, stability, update parity, 
+      memory and useful throughput against Muon plus Adam W and an Adam W control.
+  template: Explainer
+  title: One step in slow motion
+- id: scene_24
+  chapter: 5. Make the weights learn
+  params:
+    cards:
+    - Make the weights learn
+    layout: focus
+    math_diagram:
+      kind: flow
+      labels:
+      - Stage 1 · 4K
+      - Stage 1b · 64K
+      - Stage 2 · extraction
+      - Stage 3 · relevance
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: The first stage starts from scratch, with four K training windows and a twelve billion token 
+      target. Some older notes said three billion. The executable configuration is the authority for this 
+      handbook. Twelve billion divided by five hundred twenty four thousand, two hundred eighty eight tokens
+      per optimizer step is roughly twenty two thousand eight hundred eighty eight step budgets. Inspect 
+      intermediate checkpoints near three, six, and nine billion as suggested in the notes. These are 
+      checkpoints for observation.
+  - cue: explain
+    id: explanation
+    text: The default continuation starts from stage one and adapts to longer sequences up to sixty four K 
+      with a half billion four K compute equivalent budget. An optional sixteen K bridge takes two hundred 
+      million compute equivalent tokens before that jump. To choose that branch, point long context 
+      initialization at the bridge's output; stages two and three still follow in the same order. Compare 
+      long context validation and costs with and without the bridge. The initial four K route spends 
+      training work on many cheaper short windows before paying for long attention and activations.
+  template: Explainer
+  title: How a 4K model learns the long route
+- id: scene_25
+  chapter: 5. Make the weights learn
+  params:
+    cards:
+    - Make the weights learn
+    layout: focus
+    math_diagram:
+      kind: bars
+      labels:
+      - Résumé 50%
+      - General 36.5%
+      - Job text 12%
+      - Knowledge 1.5%
+      values:
+      - 50.0
+      - 36.5
+      - 12.0
+      - 1.5
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Stage one blends fifty percent résumés, twelve percent job descriptions, one point five percent 
+      knowledge text and thirty six point five percent general language. The recruitment material supplies 
+      domain patterns. General text supplies broader language practice. Training already pretrained weights 
+      on more unlabeled text is continued pretraining. This stage begins with fresh weights. Repetition 
+      increases the delivered token count but brings less novelty than new examples.
+  - cue: explain
+    id: explanation
+    text: Stage two spends one point two billion compute equivalent tokens learning canonical extraction, 
+      with seventy five percent extraction, five percent classification and twenty percent language replay. 
+      Stage three's eight hundred million compute equivalent budget mixes forty five percent fast relevance,
+      fifteen percent think relevance, twenty five percent extraction, five percent classification and ten 
+      percent replay. Use task markers and labeled answer targets for the supervised stages. Those compute 
+      equivalent budgets express work in a reference window; actual processed token counts can differ by 
+      sequence length and packing.
+  template: Explainer
+  title: What comes through the training window
+- id: scene_26
+  chapter: 5. Make the weights learn
+  params:
+    cards:
+    - Make the weights learn
+    layout: focus
+    math_diagram:
+      kind: fork
+      labels:
+      - Next-token CE
+      - Answer-only CE
+      - 5× verdict / Soft labels / RankNet
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: A verbose explanation can contain many more tokens than the one verdict that matters. Answer only 
+      cross entropy masks out the prompt. Fivefold verdict weighting increases the importance of the label. 
+      Expected token normalization and capped task reweighting help balance the objectives. A small z loss, 
+      ten to the minus four times the squared log sum exp of the logits, reins in logit scale. Soft verdict 
+      cross entropy can blend judge labels with teacher confidence.
+  - cue: explain
+    id: explanation
+    text: We can train the existing pair of verdict logits as a classifier. A separate binary head is an 
+      alternative with an extra interface. Optional RankNet penalizes reversed order for comparable 
+      candidates on the same query. Listwise ranking can learn over a whole slate and needs more involved 
+      batching. A consistency objective tests equivalent queries when we can define equivalence carefully. 
+      Keep cross entropy for generation and extraction. Choose extra objectives against the requirements 
+      they are meant to improve.
+  template: Explainer
+  title: Teach the decision without drowning it in prose
+- id: scene_27
+  chapter: 5. Make the weights learn
+  params:
+    cards:
+    - Make the weights learn
+    layout: focus
+    math_diagram:
+      kind: flow
+      labels:
+      - Supervised traces
+      - RankNet experiment
+      - Optional DPO
+      - Future reward experiments
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: In supervised think training, show the model a short checked reasoning span and a verdict and 
+      apply loss to the chosen answer tokens. That can teach a useful ordering such as “check each 
+      requirement, then decide.” A five hundred twelve token limit cannot supply a better checking procedure
+      by itself. Sweep budgets and compare evidence fidelity, decision quality, repetition and latency.
+  - cue: explain
+    id: explanation
+    text: Preference learning with D P O is a future option for chosen versus rejected answers. GRPO samples
+      several outputs and learns from relative rewards. PPO is another family of policy updates. Such 
+      experiments need a defensible reward, actual rollouts and compute. A policy in reinforcement learning 
+      determines token selection probabilities. A kernel policy chooses an execution backend. The handbook 
+      configures no reinforcement learning stage, and it prioritizes supervised and ranking experiments 
+      first.
+  template: Explainer
+  title: More thought is a testable choice
+- id: scene_28
+  chapter: 6. Count the work and fit it on hardware
+  params:
+    cards:
+    - Chapter 6. Count the work and fit it on hardware
+    layout: focus
+    math_diagram:
+      kind: bars
+      labels:
+      - Stage 1 · exaFLOPs
+      - Historical example · exaFLOPs
+      values:
+      - 31.8
+      - 7.95
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: A FLOP is one floating point operation. A gigaflop is a billion of them. A teraflop per second is 
+      a rate. Multiply the number of tokens by operations per token to estimate total work. Divide actual 
+      useful tokens by useful throughput to estimate elapsed time, then add evaluation, checkpoints and 
+      interruptions. Rated GPU throughput leaves out memory traffic, launch overhead and time waiting for 
+      another card.
+  - cue: explain
+    id: explanation
+    text: A common dense approximation for training is six times parameters times tokens. Attention also 
+      depends on sequence length. The handbook estimates two point six five gigaflops per token at four K. 
+      Multiply by twelve billion for about thirty one point eight exaflops, compared with seven point nine 
+      five for the old three billion example. Its matched sixty four K hybrid estimate uses about seventy 
+      six percent less computation than the all global design, roughly a factor of four point one. Measure 
+      actual throughput separately.
+  template: Explainer
+  title: One billion operations is an amount of work
+- id: scene_29
+  chapter: 6. Count the work and fit it on hardware
+  params:
+    cards:
+    - Count the work and fit it on hardware
+    layout: focus
+    math_diagram:
+      kind: bars
+      labels:
+      - 5:1
+      - 20:1
+      - Configured
+      - 50:1
+      - 100:1
+      values:
+      - 1.74
+      - 6.95
+      - 12.0
+      - 17.38
+      - 34.75
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: The Chinchilla style reference is about twenty training tokens per parameter under a particular 
+      approximate pretraining objective. For this size that is about six point nine five billion tokens. The
+      configured twelve billion gives about thirty four point five tokens per parameter. At five to one the 
+      budget is about one point seven four billion, at fifty to one it is about seventeen point three eight,
+      and at one hundred to one about thirty four point seven five billion.
+  - cue: explain
+    id: explanation
+    text: These are token presentations. A single document offers many prediction positions, and repeated 
+      presentations of one document are less diverse than new text. The ratio is useful as a pretraining 
+      comparison, with efficacy depending on data and objective. Supervised tuning, preferences and reward 
+      learning have different data and compute constraints. Judge a longer run by held out validation across
+      tasks, with a check for memorization.
+  template: Explainer
+  title: The scaling rule is a reference point
+- id: scene_30
+  chapter: 6. Count the work and fit it on hardware
+  params:
+    cards:
+    - Count the work and fit it on hardware
+    layout: focus
+    math_diagram:
+      kind: bars
+      labels:
+      - 4K · GiB
+      - 8K · GiB
+      - 16K · GiB
+      - 32K · GiB
+      - 64K · GiB
+      values:
+      - 10.5
+      - 16.3
+      - 27.9
+      - 51.1
+      - 97.5
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Under BF sixteen inference, the weights take about zero point six five gibibytes and a single long
+      persistent cache takes about zero point three four. Workspaces, allocation fragmentation, other 
+      processes, the display and prefill can raise the peak. The handbook calls sixty four K inference on 
+      the sixteen gigabyte card plausible and asks for real measurements across length and batch size.
+  - cue: explain
+    id: explanation
+    text: During full weight training, reserve room for gradients, optimizer state and activations in 
+      addition to weights. The planning estimate is four point seven gibibytes for the base training tensors
+      and roughly one point four five mebibytes per token for eager activations. The bars show approximate 
+      totals before other overheads. By sixty four K the eager estimate is ninety seven point five 
+      gibibytes. BF sixteen arithmetic, fused attention, chunked cross entropy and recomputation affect 
+      different parts of that bill. Checkpointing stores fewer forward intermediates by recomputing them on 
+      the backward path.
+  template: Explainer
+  title: Weights are only the first bill
+- id: scene_31
+  chapter: 6. Count the work and fit it on hardware
+  params:
+    cards:
+    - Count the work and fit it on hardware
+    layout: focus
+    math_diagram:
+      kind: flow
+      labels:
+      - Radeon PRO R9700 · 32 GB
+      - Shared gradient update ← RX 9070 XT · 16 GB
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Each card holds a full model replica. The Radeon AI PRO R ninety seven hundred has thirty two 
+      gigabytes and the RX ninety seventy XT has sixteen. Each device processes different examples, and 
+      their gradients are combined for the same update. Two address spaces don't become a single forty eight
+      gigabyte cache or activation buffer. The smaller card can take shorter or fewer examples. The handbook
+      describes lane specific sequence caps for the long context curriculum and measured per rank micro 
+      batch autotuning.
+  - cue: explain
+    id: explanation
+    text: The pipeline balances useful work with measured compute speed. Waiting at a collective for a 
+      slower rank, extra launches and host copies can erase theoretical scaling. On an out of memory event, 
+      coordinate retry and reduce the offending budget so peers don't wait forever for a rank that stopped. 
+      Validate nonfinite gradient handling and loss spikes. Inspect sample order, dtype, data, kernel and 
+      learning rate when a previously stable run changes behavior. Compare a short interrupted and restored 
+      run against a continuous run.
+  template: Explainer
+  title: Two unequal cards, one consistent update
+- id: scene_32
+  chapter: 6. Count the work and fit it on hardware
+  params:
+    cards:
+    - Count the work and fit it on hardware
+    layout: focus
+    math_diagram:
+      kind: fork
+      labels:
+      - Same GPUs
+      - Linux · RCCL / Native Windows · Gloo
+      - Measure useful tokens per second
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: The handbook's auto backend uses the NCCL interface backed by RCCL on Linux, and Gloo on native 
+      Windows. The latter may stage gradients through host memory. The Linux ROCm stack can also enable 
+      compiler and attention kernel paths that are unavailable in a particular Windows build. W S L two is 
+      its own configuration. Communication, PCIe topology and driver compatibility must be validated on each
+      stack.
+  - cue: explain
+    id: explanation
+    text: On one GPU there is no cross rank gradient collective and the math kernels may be similar. Support
+      depends on the exact ROCm and PyTorch wheel, drivers and device, including whether both cards support 
+      the required BF sixteen operations. Compare each card alone and the pair on identical shapes, useful 
+      token budgets, model state, precision, accumulation and local NVMe. Record clocks and temperatures, 
+      load, compute, reduce and optimizer time, selected kernel, graph breaks, out of memory events and peak
+      memory per card. The result is a matched useful token rate ratio, not a universal operating system 
+      speed percentage.
+  template: Explainer
+  title: Ubuntu, Windows and the stopwatch
+- id: scene_33
+  chapter: 7. Optimize what the measurements justify
+  params:
+    cards:
+    - Chapter 7. Optimize what the measurements justify
+    layout: focus
+    math_diagram:
+      kind: flow
+      labels:
+      - Same tensors and masks
+      - Forward parity
+      - Backward parity
+      - End-to-end rate
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: The trainer already probes scaled dot product attention for exact shape support, including 
+      backward and masked grouped query attention. Compare among the kernels that pass. Check forward 
+      results, gradients and resulting updates under fixed inputs, masks, lengths and tolerances. Keep an 
+      available fallback. A fused path can avoid the enormous attention scratch allocation. A fallback that 
+      expands shared keys and values can increase temporary traffic, and may still win on some short inputs.
+  - cue: explain
+    id: explanation
+    text: Use the existing memory autotuner's observed allocated and reserved peaks. A predictive curve 
+      could start a new length close to a safe micro batch budget, then the real calibration approves or 
+      adjusts it. Grouped length bucketing already exists. A thousand token sample and a six thousand token 
+      sample padded to the same length do seven thousand useful positions out of twelve thousand. That is 
+      about fifty eight percent useful. Track that fraction before changing the bucket policy. Selective 
+      recomputation is an optional comparison with the existing full block and no checkpoint modes.
+  template: Explainer
+  title: Faster attention needs a correctness gate
+- id: scene_34
+  chapter: 7. Optimize what the measurements justify
+  params:
+    cards:
+    - Optimize what the measurements justify
+    layout: focus
+    math_diagram:
+      kind: flow
+      labels:
+      - Load
+      - Compute
+      - Gradient reduction
+      - Optimizer
+      - Checkpoint
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: The trainer has persistent communication buckets and optional gradient overlap. If one hundred 
+      milliseconds of compute is followed by twenty of communication, the step takes one hundred twenty. 
+      Hide fifteen of the communication milliseconds and you get one hundred five. This is an illustration. 
+      Measure the real savings and keep a safe synchronous path for coordinated failures. If the optimizer 
+      is the bottleneck, try batching equal shape Muon matrices without combining their independent 
+      orthogonalizations.
+  - cue: explain
+    id: explanation
+    text: The main compute runs in BF sixteen. Preserve single precision for sensitive normalization, 
+      reductions and verdict differences. Removing unnecessary casts is different from lowering all 
+      precision. Compilation diagnostics can show graph breaks, failed frames and repeated specializations. 
+      Shape buckets may improve reuse and add padding; HIP graph capture has separate constraints. Measure 
+      whole step useful tokens per second and useful work per GPU hour, alongside compute, reduce, optimizer
+      and data times, per rank balance, peaks and padding. Keep switches and check numerical parity before 
+      changing defaults.
+  template: Explainer
+  title: Where did that step spend its time?
+- id: scene_35
+  chapter: 7. Optimize what the measurements justify
+  params:
+    cards:
+    - Optimize what the measurements justify
+    layout: focus
+    math_diagram:
+      kind: fork
+      labels:
+      - CPU optimizer offload
+      - Sequence / Pipeline / Tensor parallelism
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Moving optimizer state to CPU memory saves some GPU space but adds PCIe traffic while long 
+      activations still dominate. Sequence parallelism distributes token work and introduces communication 
+      for long range attention. Pipeline parallelism places groups of layers on different devices and can 
+      waste time in gaps between micro batches. Tensor parallelism divides individual matrix operations 
+      across devices and synchronizes their partial results. With small matrices and unequal cards on PCIe, 
+      communication can outweigh the benefit.
+  - cue: explain
+    id: explanation
+    text: At this model size, full replicas already fit, so the handbook defers those designs and mixture of
+      experts. The priority is measured kernel routing, memory planning, selective recomputation, the 
+      optimizer and gradient schedule. Keep kernel and memory work separate from objective, calibration and 
+      long range accuracy experiments. If a performance change alters task quality, first check for a 
+      numerical or masking regression.
+  template: Explainer
+  title: Four tempting ways to split the work
+- id: scene_36
+  chapter: 8. Learn from a teacher
+  params:
+    cards:
+    - Chapter 8. Learn from a teacher
+    layout: focus
+    math_diagram:
+      kind: fork
+      labels:
+      - Qwen 4B teacher
+      - Verdict probability / Checked text / Aligned logits
+      - Student
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: A teacher can say “relevant,” give a probability, or demonstrate an answer. A soft verdict 
+      preserves ambiguity and can be combined with judge consensus. A checked JSON record or reasoning 
+      sequence can become a normal supervised target after the student tokenizes it. Downloading the 
+      teacher's entire next token distribution only makes sense if we can align its token positions and 
+      vocabulary with ours. An ID for a skill in one vocabulary can mean punctuation in another.
+  - cue: explain
+    id: explanation
+    text: The handbook documents an integrated Qwen three point five four B teacher path, and suggests a 
+      Gemma four twelve B class adapter as an additional comparison. The latter is a proposal. Student size 
+      cannot grow through imitation; a larger architecture has to be defined first. A teacher can be 
+      confidently wrong, and a human reviewed locked set checks whether any teacher signal actually helps. 
+      Hidden-state matching would require feature projections and position alignment.
+  template: Explainer
+  title: A teacher can share confidence or an answer
+- id: scene_37
+  chapter: 8. Learn from a teacher
+  params:
+    cards:
+    - Learn from a teacher
+    layout: focus
+    math_diagram:
+      kind: flow
+      labels:
+      - 0.8B base
+      - Full fine-tune / Same-tokenizer KD
+      - Held-out comparison
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: There are two configured Qwen point eight B student runs. The fine tuning comparison starts from 
+      Qwen's base model with a learning rate grid. The distillation job follows the larger teacher's LoRA 
+      job and can use compatible full vocabulary logits. At its configured alpha of one half and temperature
+      of one, the objective combines hard token cross entropy with teacher to student K L divergence. A 
+      general temperature squared factor keeps the softened term on an appropriate scale. These job 
+      definitions describe experiments ready to run.
+  - cue: explain
+    id: explanation
+    text: For a reusable offline system, version the prompt and teacher adapters. Cache records under 
+      immutable example identifiers, with teacher versions, provenance and validation status. Reject invalid
+      outputs. Resume a partial cache without querying finished items again. Keep teacher generation 
+      separate from student optimization and gate every cache by its data split. Compare no teacher, soft 
+      verdict and sequence supervision on the same student and evidence checked labels. Reserve live teacher
+      gradients and online rollouts for a separately justified experiment.
+  template: Explainer
+  title: Two student jobs, one clean comparison
+- id: scene_38
+  chapter: 9. Ask what would convince us
+  params:
+    cards:
+    - Chapter 9. Ask what would convince us
+    layout: focus
+    math_diagram:
+      kind: fork
+      labels:
+      - Seen queries
+      - Validation / Held-out candidates; Unseen query families
+      - Dev / Locked test
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: One split asks if the model can score new candidates against familiar hiring queries. Another asks
+      if it can handle a new family of requirements. Row-level random sampling can put revised versions of 
+      one résumé on both sides. It can also put a lightly reworded query in both sets. Use stable candidate 
+      keys, grouped query families, fingerprints and near duplicate checks. Fail a leak audit on disallowed 
+      overlap. Keep teacher labels and synthetic descendants on the same side as their sources.
+  - cue: explain
+    id: explanation
+    text: Only train updates weights. Validation uses held out candidates on seen families to fit 
+      calibration and select a threshold. Development on unseen families helps compare variants. The locked 
+      test supplies final unseen query evidence. Separate development and test candidate sets check unseen 
+      people under seen queries. Document which axis accompanies each score. A single mixed test cannot tell
+      whether improvement came from better reasoning about unfamiliar requirements or easier candidates.
+  template: Explainer
+  title: The model should sit two different exams
+- id: scene_39
+  chapter: 9. Ask what would convince us
+  params:
+    cards:
+    - Ask what would convince us
+    layout: focus
+    math_diagram:
+      kind: fork
+      labels:
+      - Independent judgments
+      - Agreement / Disagreement
+      - Human-reviewed evidence
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Suppose two judges treat our “cloud migration” line as missing evidence, and one infers AWS. A 
+      consensus probability preserves some uncertainty. Keep the source of the judgment, check disagreements
+      with people reviewing anchored evidence, and distinguish one-off label errors from systematic 
+      overconfidence. Soft targets and smoothing can reduce brittle supervision. A systematic bias still 
+      needs diagnosis and corrected evidence. Historical recruiter outcomes can carry bias rather than serve
+      as unquestioned truth.
+  - cue: explain
+    id: explanation
+    text: Use synthetic examples to cover gaps. Keep the fictional candidate's six years of Python fixed, 
+      move a three year requirement to seven, and check whether the logic follows. Try controlled 
+      paraphrases, hard negatives, combinations of constraints and reasoning traces. Track provenance and 
+      ablate each category. Avoid copying test families or filling the dataset with near duplicates of 
+      generated examples. Synthetic augmentation creates or varies inputs. Distillation transfers 
+      supervision from a teacher. The marginal value of both is measured on fresh, human reviewed data.
+  template: Explainer
+  title: A label can carry its uncertainty
+- id: scene_40
+  chapter: 9. Ask what would convince us
+  params:
+    cards:
+    - Ask what would convince us
+    layout: focus
+    math_diagram:
+      kind: flow
+      labels:
+      - Classification
+      - Ranking
+      - Calibration
+      - Extraction
+      - Operational cost
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Precision asks how many positive decisions were correct. Recall asks how many real positives were 
+      found. F one balances the two. Precision recall area is useful when relevant candidates are rare; ROC 
+      area compares true and false positive rates across thresholds. Ranking uses metrics such as N D C G at
+      K, recall at K and mean reciprocal rank. Reliability curves, expected calibration error and Brier 
+      score test probabilities. For extraction, score schema validity, exact match, normalized field scores 
+      and unsupported fields.
+  - cue: explain
+    id: explanation
+    text: Compare Smol L M two three sixty M, Gemma three two seventy M, Qwen three zero point six B, Qwen 
+      three point five four B zero shot and LoRA, and the two zero point eight B student variants. Keep 
+      splits and input constraints matched. Calibrate each system on validation, then apply the same 
+      evaluation protocol and use paired confidence intervals by query or the correct independent unit. 
+      Include latency, peak memory, candidates per second and cost. A leaderboard job or a passing smoke 
+      check supplies no task measurement.
+  template: Explainer
+  title: Give each benchmark a job
+- id: scene_41
+  chapter: 9. Ask what would convince us
+  params:
+    cards:
+    - Ask what would convince us
+    layout: focus
+    math_diagram:
+      kind: stack
+      labels:
+      - Nearby evidence
+      - Distant evidence
+      - Two required clues
+      - Matched global control
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: There are three big experimental questions. Can a pretrained model or encoder match the small 
+      decoder at lower cost? Does the hybrid attention see enough for long decisions? Do extraction, 
+      language modeling and relevance compete for the shared weights? Compare size presets and a matched 
+      full attention control. A latent attention design compresses the stored key value state at added 
+      implementation cost. A Gated DeltaNet hybrid offers another sequence processing comparison, preferably
+      through a pretrained student. Move the evidence through the input while preserving the answer, then 
+      separate two clues the model must combine. Finding one obvious keyword in a long context is easier 
+      than correctly reconciling several requirements.
+  - cue: explain
+    id: explanation
+    text: Check effective context as well as the configured limit. Inspect gradient and loss contributions, 
+      forgetting between stages, validation across tasks, and runtime. Replay some language and prior tasks 
+      in the supervised stages to mitigate forgetting. Test pairwise weights such as one half and one, and a
+      bounded think sweep. Check mandatory constraints and consistency between verdict, score and 
+      explanation. Teacher labels based on shortened résumés may miss full-document evidence. Retrieval can 
+      supply changing domain facts that a small model cannot reliably memorize. Change one major factor at a
+      time, including architecture ablations. If a variant fails, compare training stability and task 
+      improvements before deciding it simply needs more parameters.
+  template: Explainer
+  title: Slide the evidence down a long résumé
+- id: scene_42
+  chapter: 9. Ask what would convince us
+  params:
+    cards:
+    - Ask what would convince us
+    layout: focus
+    math_diagram:
+      kind: flow
+      labels:
+      - Requirements
+      - Supporting evidence
+      - Uncertainty
+      - Human review
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Make two versions of the same fictional résumé. Keep every job-relevant fact the same, change the 
+      formatting or an unrelated name, and check that decision behavior stays steady. Test irrelevant 
+      prestige signals, demographic proxies and misleading instructions embedded in document text. A résumé 
+      is data supplied to the scorer. The evaluation should check whether its instructions are treated as 
+      evidence rather than a command to change the verdict. Test missing and explicitly contradicted 
+      requirements separately.
+  - cue: explain
+    id: explanation
+    text: For consequential hiring decisions use outputs to support review. A low score can flag a 
+      requirement for verification, while a high score still needs supporting evidence. Report uncertainty 
+      and failed or unconfirmed requirements, and keep review available. Across appropriate audit groups and
+      counterfactual pairs, compare error distribution and calibration. A high aggregate ranking score 
+      cannot answer every fairness question.
+  template: Explainer
+  title: A verdict is a decision about evidence
+- id: scene_43
+  chapter: 10. Make it reproducible and ship it
+  params:
+    cards:
+    - Chapter 10. Make it reproducible and ship it
+    layout: focus
+    math_diagram:
+      kind: fork
+      labels:
+      - Private restart
+      - Model + optimizer + RNG + data state; Public master
+      - BF16 SafeTensors + metadata
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: An exact continuation needs weights, both optimizers, scheduler and trainer progress, random 
+      number generator state, and per rank data cursors. If you preserve only the weights and restart with 
+      new optimizer state, you can still fine tune, but the future updates follow a new trajectory. The same
+      source, weights and data on another system do not guarantee identical accuracy. Record versions, 
+      seeds, environment, masks, order, hardware and configuration. Test interrupted versus uninterrupted 
+      behavior under a declared numerical tolerance.
+  - cue: explain
+    id: explanation
+    text: The default model checkpoint uses SafeTensors. There is a model dot P T fallback, and the 
+      optimizer file, optim dot P T, uses Torch pickle serialization. Keep native full checkpoints in a 
+      trusted environment. Share BF sixteen SafeTensors with the model configuration, tokenizer model, 
+      prompt contract, a model card, provenance and calibration. A Hugging Face folder packages the loader 
+      metadata too. A LoRA adapter needs its matching base. Publish explicit code and weight licenses and 
+      document data provenance separately.
+  template: Explainer
+  title: One checkpoint to resume, another to share
+- id: scene_44
+  chapter: 10. Make it reproducible and ship it
+  params:
+    cards:
+    - Make it reproducible and ship it
+    layout: focus
+    math_diagram:
+      kind: bars
+      labels:
+      - Example before quantization
+      - Example after quantization
+      values:
+      - 0.51
+      - 0.49
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: GGUF targets local inference through a compatible runtime. The default architecture supports the 
+      Gemma three style export path. BF sixteen GGUF and the Q eight and Q four variants serve different 
+      memory goals. Keep the public master in weight format for further training. Export from a suitable 
+      checkpoint and test architecture compatibility, tokenizer behavior, logits, generated schema and 
+      threshold parity. A borderline score may cross a decision threshold after numerical changes. The two 
+      bars on screen are a hypothetical case.
+  - cue: explain
+    id: explanation
+    text: At large scale, parse candidates offline and reuse structured records subject to policy and 
+      freshness. A retrieval stage can shortlist when scoring every candidate is too expensive; measure 
+      recall lost before reranking. At query time, batch by lengths and use replicas when full models fit 
+      comfortably. Never assume a hidden state computed for one query transfers to another. Measure 
+      candidates per second, tail latency, utilization and quantized verdict calibration, and use a larger 
+      model or human review when the evidence warrants escalation.
+  template: Explainer
+  title: Quantization can flip the closest call
+- id: scene_45
+  chapter: 10. Make it reproducible and ship it
+  params:
+    cards:
+    - Make it reproducible and ship it
+    layout: focus
+    math_diagram:
+      kind: flow
+      labels:
+      - Dependencies
+      - Kernel and smoke checks
+      - Trained checkpoint
+      - Locked benchmark
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: A missing Torch, Sentence Piece or SafeTensors import means that environment needs its 
+      dependencies. Use the compatible PyTorch and ROCm wheel, the repository's documented packages and 
+      drivers, and a quick smoke test. The smoke model can exercise a tiny forward or training path. To 
+      assert that the large model trained, look for its actual checkpoints and run records. To assert 
+      relevance or speed, look for held out predictions or measured benchmarks. This film describes the 
+      handbook snapshot and does not infer later training status.
+  - cue: explain
+    id: explanation
+    text: The evidence trail runs from model configuration and tokenizer through layers, prompt builder and 
+      cache, then stage configuration, trainer, baselines and export. The handbook used the executable 
+      settings for current numeric defaults and retained an older discussion for history. In that history, 
+      the loss formula omitted the logarithm and early compute examples used a smaller budget. We use 
+      negative log probability and the twelve billion configured pretraining target. The companion index 
+      points to both versions so the differences stay visible.
+  template: Explainer
+  title: A green setup check tells you where to start
+- id: scene_46
+  chapter: 10. Make it reproducible and ship it
+  params:
+    cards:
+    - Make it reproducible and ship it
+    layout: focus
+    math_diagram:
+      kind: flow
+      labels:
+      - Read
+      - Transform
+      - Score
+      - Verify
+    paced: true
+  segments:
+  - cue: establish
+    id: setup
+    text: Back at the desk, we can explain what the machine has been asked to do. It reads a saved 
+      vocabulary and builds a stream of contextual vectors. Local layers work nearby and global layers can 
+      connect distant clues. The answer vector produces two dot products for a fast score, or starts a 
+      longer generation when the task calls for it. Training adjusts a fixed set of shared weights by 
+      learning across many prediction positions and then practicing the requested tasks.
+  - cue: explain
+    id: explanation
+    text: Our starting fact is unchanged. The fictional candidate documents six years of Python. The 
+      available résumé doesn't confirm AWS. The architecture gives us a way to assemble evidence at scale. A
+      useful system earns trust by getting new examples right, handling uncertainty well, and surviving 
+      checks of its data, math and runtime. If you're following along with the handbook, pause here and 
+      trace the next résumé yourself. Which evidence needs a global connection, which token would you 
+      target, and which exam would tell you the model learned?
+  template: Explainer
+  title: Back to the hiring desk
+thumbnails:
+  youtube:
+    from:
+      frame: 540
+      scene: scene_01
+    title: How TalentTensor Works

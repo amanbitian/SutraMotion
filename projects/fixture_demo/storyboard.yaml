@@ -1,0 +1,15 @@
+scenes:
+  - id: welcome
+    title: Welcome to SutraMotion
+    template: TitleCard
+    segments:
+      - {id: s1, text: "Stories come alive with motion.", cue: title_in, tense: concept}
+      - {id: s2, text: "Make every idea a moving story.", cue: hold, tense: concept}
+  - id: architecture
+    title: A visual production pipeline
+    template: TransformerStack
+    params: {total_layers: 4, local_layers: 3, global_layers: 1}
+    segments:
+      - {id: s1, text: "A clear story moves through each step.", cue: reveal_stack, tense: concept}
+      - {id: s2, text: "The local view connects nearby details.", cue: highlight_local, tense: concept}
+      - {id: s3, text: "The global view connects the full story.", cue: highlight_global, tense: concept}

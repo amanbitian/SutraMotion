@@ -1,0 +1,87 @@
+thumbnails:
+  youtube:
+    title: 'SutraMotion Episode 1: The Restaurant Order API'
+    from:
+      scene: scene_01
+      frame: 0
+    avatar: false
+  reel:
+    title: 'SutraMotion Episode 1: The Restaurant Order API'
+    from:
+      scene: scene_01
+      frame: 0
+    avatar: false
+scenes:
+- id: scene_01
+  title: The Hungry Customer
+  template: Explainer
+  params:
+    cards:
+    - 'Illustration: A warmly lit restaurant interior. A friendly chef,'
+    - 'Illustration: Smartphone screen displaying a digital menu with a'
+    layout: sequence
+    illustration: none
+    character: true
+    upbeat: false
+    photo: false
+  avatar:
+    mode: off
+    expression: neutral
+  segments:
+  - id: setup
+    text: Ever needed a complicated meal?
+    cue: establish
+    tense: concept
+  - id: explanation
+    text: Imagine ordering at a busy restaurant – it’s surprisingly efficient.
+    cue: explain
+    tense: concept
+  reel_only: false
+- id: scene_02
+  title: The Digital Menu
+  template: Explainer
+  params:
+    cards:
+    - 'Illustration: A hand holding a phone displaying an online food-t'
+    layout: sequence
+    illustration: none
+    character: true
+    upbeat: false
+    photo: false
+  avatar:
+    mode: off
+    expression: neutral
+  segments:
+  - id: setup
+    text: First, you browse the menu on your app.
+    cue: establish
+    tense: concept
+  - id: explanation
+    text: The app sends your order details to the kitchen.
+    cue: explain
+    tense: concept
+  reel_only: false
+- id: scene_03
+  title: Behind the Scenes
+  template: Explainer
+  params:
+    cards:
+    - 'Illustration: A chef’s hands expertly preparing a complex dish.'
+    layout: sequence
+    illustration: none
+    character: true
+    upbeat: false
+    photo: false
+  avatar:
+    mode: off
+    expression: neutral
+  segments:
+  - id: setup
+    text: The kitchen staff receives this request
+    cue: establish
+    tense: concept
+  - id: explanation
+    text: They understand exactly what you want to eat.
+    cue: explain
+    tense: concept
+  reel_only: false

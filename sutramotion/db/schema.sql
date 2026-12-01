@@ -1,0 +1,17 @@
+PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE, role TEXT NOT NULL CHECK(role IN ('owner','producer','reviewer','viewer')), password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, csrf_token TEXT NOT NULL, expires_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS ideas(id INTEGER PRIMARY KEY, title TEXT NOT NULL, hook TEXT NOT NULL DEFAULT '', formats TEXT NOT NULL DEFAULT '[]', audience TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'inbox', owner_id INTEGER, project_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS votes(idea_id INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(idea_id,user_id));
+CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, title TEXT NOT NULL, path TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, project_id TEXT NOT NULL, kind TEXT NOT NULL, formats TEXT NOT NULL, class TEXT NOT NULL, state TEXT NOT NULL, priority INTEGER NOT NULL DEFAULT 0, payload TEXT NOT NULL DEFAULT '{}', error TEXT, created_by INTEGER, created_at TEXT NOT NULL, started_at TEXT, updated_at TEXT NOT NULL, finished_at TEXT);
+CREATE TABLE IF NOT EXISTS job_nodes(job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE, node TEXT NOT NULL, key TEXT, state TEXT NOT NULL, progress REAL NOT NULL DEFAULT 0, lane TEXT NOT NULL DEFAULT 'cpu', started_at TEXT, finished_at TEXT, log_tail TEXT, PRIMARY KEY(job_id,node));
+CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT, type TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY, target_type TEXT NOT NULL, target_id TEXT NOT NULL, frame INTEGER, region TEXT, body TEXT NOT NULL, author_id INTEGER, parent_id INTEGER REFERENCES comments(id), resolved_at TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS takes(id INTEGER PRIMARY KEY, project_id TEXT NOT NULL, scene_id TEXT NOT NULL, segment_id TEXT NOT NULL, take_no INTEGER NOT NULL, provider TEXT NOT NULL, spoken_sha TEXT NOT NULL, path TEXT NOT NULL, accepted INTEGER NOT NULL DEFAULT 0, accepted_by INTEGER, accepted_at TEXT, UNIQUE(project_id,scene_id,segment_id,take_no));
+CREATE TABLE IF NOT EXISTS bundles(id TEXT PRIMARY KEY, project_id TEXT NOT NULL, format TEXT NOT NULL, build_class TEXT NOT NULL, state TEXT NOT NULL, files TEXT NOT NULL, created_at TEXT NOT NULL, qc_report_sha256 TEXT);
+CREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, target_hash TEXT NOT NULL, format TEXT NOT NULL, reviewer_id INTEGER NOT NULL, played_through REAL NOT NULL, created_at TEXT NOT NULL, revoked_at TEXT);
+CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY AUTOINCREMENT, actor_id INTEGER, verb TEXT NOT NULL, object TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS gpu_status(card_uuid TEXT PRIMARY KEY, state TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_jobs_queue ON jobs(state,priority DESC,created_at);
+CREATE INDEX IF NOT EXISTS ix_events_resume ON events(id);

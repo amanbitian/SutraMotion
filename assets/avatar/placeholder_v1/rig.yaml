@@ -1,0 +1,48 @@
+canvas:
+- 1024
+- 1024
+approved: false
+layers:
+- name: hair_back
+  file: hair_back.png
+- name: torso
+  file: torso.png
+  breathe: true
+- name: head
+  file: head.png
+  follows: head
+- name: eyes
+  set: eyes
+  follows: head
+- name: brows
+  set: brows
+  follows: head
+- name: mouth
+  set: mouth
+  follows: head
+- name: hair_front
+  file: hair_front.png
+  follows: head
+head_pivot:
+- 512
+- 620
+expressions:
+  neutral:
+    brows: neutral
+  explaining:
+    brows: raised
+  focused:
+    brows: focused
+placement:
+  corner:
+    scale: 0.5
+    anchor: bottom_right
+    margin:
+    - 48
+    - 0
+  full:
+    scale: 0.9
+    anchor: bottom_center
+    margin:
+    - 0
+    - 0

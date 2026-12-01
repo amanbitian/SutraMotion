@@ -1,0 +1,12 @@
+id: fixture_demo
+title: SutraMotion Fixture Demo
+facts: ../../public_facts/example_model.yaml
+fact_snapshot: example-2026-11-draft
+lexicon: ../../config/lexicon.yaml
+brand: ../../config/brand.yaml
+formats: [youtube, reel]
+timing: {fps: 30, sample_rate: 48000}
+providers: {tts: {name: kokoro, voice: am_michael}, align: {name: none}, lipsync: {name: amplitude}, llm: {name: none}, critic: {name: none}}
+avatar: {rig: ../../assets/avatar/placeholder_v1}
+privacy: {denylist: ../../private/denylist.txt}
+defaults: {gap_frames: 8, head_frames: 9, tail_frames: 15}

@@ -1,0 +1,71 @@
+thumbnails:
+  youtube: {title: "SutraMotion YouTube", from: {scene: architecture_01, frame: 160}, avatar: true}
+  reel: {title: "SutraMotion Reel", from: {scene: architecture_01, frame: 160}, avatar: false}
+reel:
+  scenes: [architecture_01]
+  hook_variants: [reel_hook_a, reel_hook_b]
+scenes:
+  - id: introduction
+    title: Introduction
+    template: TitleCard
+    avatar: {mode: off}
+    segments:
+      - {id: s1, text: "I'm building a small language model from scratch for recruitment tasks.", cue: title_in, tense: concept}
+      - {id: s2, text: "Here's how it works.", cue: hold, tense: concept}
+  - id: why_small
+    title: Why small?
+    template: ModelScale
+    params: {scale: log, highlight: Example model, items: [{label: Example model, value: "@model.parameter_count", unit: parameters}]}
+    avatar: {mode: off}
+    segments:
+      - {id: s1, text: "Frontier models are enormous and costly to run. This model has {{model.parameter_count}}.", cue: show_items, tense: implemented}
+      - {id: s2, text: "That's small enough to train, test and change quickly on my own hardware.", cue: highlight_ours, tense: concept}
+  - id: text_to_tokens
+    title: Text to tokens
+    template: Tokenization
+    params: {sentence: "Senior Python developer, Bengaluru, five years", tokens: [Senior, " ", Python, " ", developer, ", ", Bengaluru, ", ", five, " ", years], token_ids: [101, 10, 102, 10, 103, 11, 104, 11, 105, 10, 106], synthetic: true}
+    avatar: {mode: off}
+    segments:
+      - {id: s1, text: "Before the model reads anything, text is split into tokens.", cue: show_text, tense: concept}
+      - {id: s2, text: "Each token gets an ID.", cue: split_tokens, tense: concept}
+      - {id: s3, text: "Each ID becomes a vector the model can compute with.", cue: show_ids, tense: concept}
+      - {id: s4, text: "The vectors are ready for the model.", cue: to_vectors, tense: concept}
+  - id: architecture_01
+    title: Inside the architecture
+    template: TransformerStack
+    params: {total_layers: "@architecture.layer_count", local_layers: "@architecture.local_layers", global_layers: "@architecture.global_layers"}
+    avatar: {mode: off}
+    segments:
+      - {id: s1, text: "Those vectors flow through {{architecture.layer_count}} transformer layers.", cue: reveal_stack, tense: implemented}
+      - {id: s2, text: "Of those, {{architecture.local_layers}} use local attention over nearby tokens.", cue: highlight_local, tense: implemented}
+      - {id: s3, text: "The other {{architecture.global_layers}} look across the whole sequence, so information can travel far.", cue: highlight_global, tense: implemented}
+  - id: training_loop
+    title: How training works
+    template: TrainingLoop
+    avatar: {mode: off}
+    segments:
+      - {id: s1, text: "Training is next-token prediction.", cue: predict, tense: concept}
+      - {id: s2, text: "The model measures how wrong its guess was.", cue: measure_loss, tense: concept}
+      - {id: s3, text: "Then it adjusts its weights and repeats the cycle.", cue: update_weights, tense: concept}
+  - id: roadmap
+    title: What's next
+    template: Roadmap
+    params: {items: [{text: Extend context, status: next}, {text: Test recruitment tasks, status: planned}]}
+    avatar: {mode: off}
+    segments:
+      - {id: s1, text: "Next, I plan to extend how much text the model can read at once.", cue: show_items, tense: planned}
+      - {id: s2, text: "Then I'll test real recruitment tasks. Follow along.", cue: emphasise_next, tense: planned}
+  - id: reel_hook_a
+    title: I trained my own language model
+    template: TitleCard
+    reel_only: true
+    segments:
+      - {id: s1, text: "I trained my own language model.", cue: title_in, tense: concept}
+      - {id: s2, text: "Here's what's inside.", cue: hold, tense: concept}
+  - id: reel_hook_b
+    title: What happens inside a language model?
+    template: TitleCard
+    reel_only: true
+    segments:
+      - {id: s1, text: "What happens inside a language model?", cue: title_in, tense: concept}
+      - {id: s2, text: "Let's take a look.", cue: hold, tense: concept}

@@ -1,0 +1,324 @@
+scene_01/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: 12c073b5b8502e5ccfde0428b476b072342639a70eed11d94eb065e4597ac433
+  path: build/narration/scene_01/setup.wav
+  accepted: true
+  sha256: f31372a021266e9273c07f0b9e0a6483736c2d3bc11b8c1accb72a15c9713665
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:01.695100+00:00'
+scene_01/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: 7d974e7cc6c1fc604b9b3647ca66e52911568f811a7b10d4fb98f55623e72392
+  path: build/narration/scene_01/explanation.wav
+  accepted: true
+  sha256: 0e595ae342f52b89e9547229d27a818c1afc2934aebd825ce8b2d4f5de7434ba
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:01.777664+00:00'
+scene_02/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: 22215529d0484eca66e53dcfaeadbbe7ee6deff4dd998450b3164bb674f6a1a9
+  path: build/narration/scene_02/setup.wav
+  accepted: true
+  sha256: 366d9b03ac9b9fb8a8fab600c72b3ad26c56220574db5c028172333136159178
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:01.862061+00:00'
+scene_02/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: bc60576b0fa65319cc512da66d1966be901500c3a6619ec005ff74a52652af80
+  path: build/narration/scene_02/explanation.wav
+  accepted: true
+  sha256: 831a00a08b72ec10e3b660e2f886616ad19a2a0b299ee56b0e4acdaa0dbcd0b3
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:01.955586+00:00'
+scene_03/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: a13c40a7b7f5035ed56d1a5f917d4d3883b5034efee3fdeeeeacb097071cb80d
+  path: build/narration/scene_03/setup.wav
+  accepted: true
+  sha256: 325cecdf0830b07799efabf6a0f15a9be609af1b6cb4eddd5f8447bf215a2a28
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:02.048674+00:00'
+scene_03/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: 193385e2f8624ed97fb8bb9f1ef25b97a3a41eea77e7819b0e51ba4413216234
+  path: build/narration/scene_03/explanation.wav
+  accepted: true
+  sha256: a9549615c2a801ae1fe2e2b90e454307f1c59fdf9de47a803b8f7a669d1c2aed
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:02.135851+00:00'
+scene_04/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: 03b65858132f3b55f2807701730d002a7565a3cde1a43d4874110066a01c7301
+  path: build/narration/scene_04/setup.wav
+  accepted: true
+  sha256: 14d4c2187c32cff5b985227bc7a2a51d58a63d854bd0870980919dfb17bcc14d
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:02.226814+00:00'
+scene_04/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: b1832db88b788e3dfa144f7f410da1f35320b62ad24259662feaabc3975f1836
+  path: build/narration/scene_04/explanation.wav
+  accepted: true
+  sha256: d98b65012d1eee06b5a8568df9bbf79887870a0900828432f5d49bc80828c78e
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:02.328233+00:00'
+scene_05/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: 304eb3c54c7397f670143a735d89ff0f5d95a7168b6bc3a71cefb51b86bdfff9
+  path: build/narration/scene_05/setup.wav
+  accepted: true
+  sha256: 95cc3b42a8f715fd8f3cbce66cd96cdef98abcb6b59737e5ba43b51f2ccefaee
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:02.421759+00:00'
+scene_05/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: 224229634f6386d7510a944995499fa7fd3da49f78a9a74d2a8857ab2e3c26c3
+  path: build/narration/scene_05/explanation.wav
+  accepted: true
+  sha256: 873f37c14992af91736e791fcde650a8d9be2a9062114acc8531da291f89325d
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:02.517915+00:00'
+scene_06/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: 86dee6ff9cf4303b61e52d48ff179d5bddcb95f18bf4b86a8655d364a0130525
+  path: build/narration/scene_06/setup.wav
+  accepted: true
+  sha256: 1ca35f889a7352ae9b20f5e9ec43ae0ca9ac28ae28b0e7d06ad9c3f9edcb760f
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:02.615411+00:00'
+scene_06/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: 157b3bc0cf8f39b8283d904eb8919c93bbc91efe42ce5326ee5a4d0c4653db5e
+  path: build/narration/scene_06/explanation.wav
+  accepted: true
+  sha256: 8f8ca5d91c0982d99f98b1c3544c607a964ee4c74997046698fd34fe7883cbb2
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:02.717908+00:00'
+scene_07/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: 10bc0741809e223a235345aa8f80fd88e2e7d5de6e5b4d014abbc4230543c925
+  path: build/narration/scene_07/setup.wav
+  accepted: true
+  sha256: 43a25d3d7b36b3e49a053c847aee08986b0d9b2ec465c45ed695239fc5b61216
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:02.812771+00:00'
+scene_07/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: 8a8e37110fbcf92a3e93416ecb011b2246a7a4d586792cba863b8dcd09512b77
+  path: build/narration/scene_07/explanation.wav
+  accepted: true
+  sha256: 6ebb15ca930e8e8714bbbca4a0919b8c5ee6cb391517dc0736361e587c88a586
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:02.920827+00:00'
+scene_08/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: 1df8e2ac2514073f3ade17b45bcd2abed0b53e9fe26c7f727ed8a143e0422260
+  path: build/narration/scene_08/setup.wav
+  accepted: true
+  sha256: 299b82b01cbcf8c47a53b95052fa77d2758c3879a59abf75e6c4a2241ec3f243
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:03.023374+00:00'
+scene_08/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: 59b533484c9419e0ab4951adb7e25b16080e1d72ca2d5b0112c30f0d807cbff0
+  path: build/narration/scene_08/explanation.wav
+  accepted: true
+  sha256: c56dab17eaac7e7895192eff2eb8564f867de22875ade877aadeb6ecf32e13df
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:03.128509+00:00'
+scene_09/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: bf332fe833c0f40ab639ee2323ceedb957da42280d7b67fd209a93a3018f6421
+  path: build/narration/scene_09/setup.wav
+  accepted: true
+  sha256: 310a5046bcc4cdb499c036e33022e8cddabd2f31812e24137e416dc5eb7b8505
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:03.230709+00:00'
+scene_09/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: 17fd1cbe0ae86778c6d3b67ea9627cf32b8a3fb788d329a04a964b0fe276c57d
+  path: build/narration/scene_09/explanation.wav
+  accepted: true
+  sha256: 4976cc69399b161c2cc4b84f29301339e51438b458c019211adfb6e6388bccdf
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:03.344191+00:00'
+scene_10/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: bd092f5fed587c6154869d855bb4b8ea087f59fff2c24bb66d3247d8c89bff14
+  path: build/narration/scene_10/setup.wav
+  accepted: true
+  sha256: 0f57037937919d2d904698ae2c20f82f3023559cac6712ce02f53a50495e9f64
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:03.450463+00:00'
+scene_10/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: 999e0abb104424715b167111d5597839be461d53bdcb840cc3fe467f9d24b503
+  path: build/narration/scene_10/explanation.wav
+  accepted: true
+  sha256: 6a0ec630a24f659fd03896698a49e63d1daf0d08cda7674ff9cb9e24a193ccff
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:03.567903+00:00'
+scene_11/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: b3ae54f8796e83b07863d443d9c5b36e1bf400c36900e0ce867913f8c3921efb
+  path: build/narration/scene_11/setup.wav
+  accepted: true
+  sha256: a75abdeac4f7b6fa0441d3ef7f57866317fd0e64d23e29a96d4582470975fc71
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:03.678056+00:00'
+scene_11/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: 2848de1ce936fb4c9c081d3256e8238e9071f18b8c66d30fb187861595b5740f
+  path: build/narration/scene_11/explanation.wav
+  accepted: true
+  sha256: aa59ebbb69b5b7b635baa777b35f1aa612a7cb3b44965cb9367092390d62970c
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:03.792238+00:00'
+scene_12/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: f58d329e008c11d12ecdf01b6523fa51e30a39455e0faf5c3a02a854d610d9e9
+  path: build/narration/scene_12/setup.wav
+  accepted: true
+  sha256: aa049411b7e261d6e533814f9b3a5d9f58dbcb2428468857f481f5baef5b1deb
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:03.899398+00:00'
+scene_12/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: 04cb3067c99e71521a6fc46155cf3fda705258de17e42e3ec6a59eb2a2d517f1
+  path: build/narration/scene_12/explanation.wav
+  accepted: true
+  sha256: 9f1dac9e11913c2c17787f3c047db548588cd221885c50fefa4b38d9d2a9db0e
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:04.014760+00:00'
+scene_13/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: c0e619a5766507522518b748b8278ee60a6299f3c024297d5d9e5503b61cded8
+  path: build/narration/scene_13/setup.wav
+  accepted: true
+  sha256: 107354b6102e2bae1a2938fc8fa6f4b258c2ebee263c3ba5c1650ef19d926aaf
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:04.128527+00:00'
+scene_13/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: 0a114eba5706390f0e40d99c345e9b945ddc43fcb397165813a2c0a06b80e583
+  path: build/narration/scene_13/explanation.wav
+  accepted: true
+  sha256: 2a50216147e33d224f69ebfa3d5fa7d08b0f709d3623d6949e6c03fe75391ae5
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:04.250981+00:00'
+scene_14/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: 5bbffa2ee7d7f93a954955d4dfd5362ab3c06ccd96756f34ebbdcb2c56b61679
+  path: build/narration/scene_14/setup.wav
+  accepted: true
+  sha256: 60797298ed8d0d8ea5821dd4b6dd117c80df82e9f37a65f1e6927c3bb70426c7
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:04.364149+00:00'
+scene_14/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: 5142076d2337f0cdbe920bd9067fc27397038007ca2b2222b78bdcc0cc9b99d3
+  path: build/narration/scene_14/explanation.wav
+  accepted: true
+  sha256: b391846e2ef50cf065faa71692cc614fd916d8ba8bc7e2619d22a7c93fcd482a
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:04.486851+00:00'
+scene_15/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: 992841ce272f91a17041bbc1bd0b1ac846281ea79b963853fb7e38720a3be2ba
+  path: build/narration/scene_15/setup.wav
+  accepted: true
+  sha256: 54fed7a3da5ad1b240dfebb8651d687bcd21a254e675d825fe3fa64f8a3d6577
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:04.614950+00:00'
+scene_15/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: 5cdd8bfa7fccbe1075b5f29e4481f3e88cdfdb2d02f74f6a100fb4838b9a4d98
+  path: build/narration/scene_15/explanation.wav
+  accepted: true
+  sha256: e14c7b4d713f657f3afbd674ef87342b038550a21622c49709683766b85d5978
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:04.742803+00:00'
+scene_16/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: 87eff6432145122a913d0f7ed7245bb626a10a35173c88d5965ca35d44235ac9
+  path: build/narration/scene_16/setup.wav
+  accepted: true
+  sha256: 6d9ce164f2bdcf6a731706c2d4bcaa85e94651d8633c49fddf9aad2898e569f4
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:04.864241+00:00'
+scene_16/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: d97b061264c82b49899188b4c1a63e622a8b02387a84967bfc8da4644af1d263
+  path: build/narration/scene_16/explanation.wav
+  accepted: true
+  sha256: c42994e69b11fd37d1e5547fd562931ebf2eb38bc7f719ed9b21fd5d62d7d200
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:04.995118+00:00'
+scene_17/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: 736422e20e2419595280074ec73e686a38ed4439830d2bfff8adb7c5d01d4174
+  path: build/narration/scene_17/setup.wav
+  accepted: true
+  sha256: 9f4b90759b212c144cba49348d7f2521f1e134a6c74d93b1bb8fa28246e68d43
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:05.119643+00:00'
+scene_17/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: c285598550249d73cc96051c8aad1c9bb423c8f6e255688803d7e08c36442c52
+  path: build/narration/scene_17/explanation.wav
+  accepted: true
+  sha256: 79279e68557d4a113c26ffec9bb00faed543b0fa74ea72fb20e69a320950d290
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:05.255850+00:00'
+scene_18/setup:
+- take: 1
+  provider: kokoro
+  spoken_sha: c142e5bec112ce8879a530764bba39100574f490aad88d5f1af001c9ab340630
+  path: build/narration/scene_18/setup.wav
+  accepted: true
+  sha256: d0bcb61305c61bd9904ce0120685471abf8971f400d192b0e92bae98306e69a1
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:05.377971+00:00'
+scene_18/explanation:
+- take: 1
+  provider: kokoro
+  spoken_sha: a7541785ef9792e3b5aaf02083766a0f89e3b9537c380b6a1aba2ae4ec0bf322
+  path: build/narration/scene_18/explanation.wav
+  accepted: true
+  sha256: 52e25646cdf46ca173c83dbb0aee93084cb15aa5ed284e7a6020f22603d2ae4b
+  accepted_by: SutraMotion automated draft timing
+  accepted_at: '2026-11-26T12:31:05.508806+00:00'

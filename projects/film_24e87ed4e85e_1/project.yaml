@@ -1,0 +1,43 @@
+id: film_24e87ed4e85e_1
+title: How Fireflies Light Up
+facts: ../../public_facts/example_model.yaml
+fact_snapshot: example-2026-11-draft
+lexicon: ../../config/lexicon.yaml
+brand: ../../config/brand.yaml
+formats:
+- youtube
+- reel
+timing:
+  fps: 30
+  sample_rate: 48000
+loudness:
+  lufs: -14.0
+  true_peak_dbtp: -1.0
+providers:
+  tts:
+    name: kokoro
+    voice: am_michael
+  align:
+    name: none
+  lipsync:
+    name: amplitude
+  llm:
+    name: none
+  critic:
+    name: none
+avatar:
+  rig: ../../assets/avatar/placeholder_v1
+privacy:
+  denylist: ../../private/denylist.txt
+defaults:
+  gap_frames: 8
+  head_frames: 9
+  tail_frames: 15
+release:
+  allowed_voices:
+  - qwen3tts
+  require_approved_rig: true
+explainer_silent: false
+explainer_audio: score_and_cues
+motion_style:
+  preset: neon

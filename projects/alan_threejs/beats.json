@@ -1,0 +1,7 @@
+[
+  {"id":"hook","tag":"MEET ALAN","title":"What happens after you stop talking?","caption":"Follow one answer through a local AI interview.","narration":"You finish an answer in an interview. What happens in the pause before the next question? With Alan, that answer takes a trip through one computer."},
+  {"id":"listen","tag":"THE LIVE INTERVIEW","title":"Speech becomes text","caption":"Browser microphone → local transcription","narration":"First, the browser sends the recording. Speech recognition on the processor turns your audio into text."},
+  {"id":"reply","tag":"RX 9070 XT  /  LIVE MODEL","title":"One GPU keeps the conversation moving","caption":"Answer → live model → next question","narration":"The live model checks how specific your answer was. Alan’s interview rules help decide whether to ask a follow-up or move on."},
+  {"id":"review","tag":"R9700  /  BACKGROUND MODEL","title":"The other GPU has a different job","caption":"Interview plan before · Evidence and scoring after","narration":"A second GPU prepares interview plans and later pulls evidence for the report. The live model has its own card, so it can keep talking while that work runs."},
+  {"id":"human","tag":"HUMAN REVIEW","title":"The decision stays human","caption":"Report + transcript → human reviewer","narration":"Alan brings the report and transcript together for a human reviewer. Two GPUs share the work. A person makes the final call."}
+]

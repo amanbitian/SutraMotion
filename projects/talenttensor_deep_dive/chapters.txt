@@ -1,0 +1,10 @@
+00:00 1. A hiring puzzle
+03:06 2. From letters to vectors
+08:33 3. Take one transformer block apart
+18:12 4. Follow the verdict out of the model
+22:31 5. Make the weights learn
+29:21 6. Count the work and fit it on hardware
+35:02 7. Optimize what the measurements justify
+38:38 8. Learn from a teacher
+40:54 9. Ask what would convince us
+47:14 10. Make it reproducible and ship it

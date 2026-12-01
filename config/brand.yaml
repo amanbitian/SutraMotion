@@ -1,0 +1,27 @@
+name: SutraMotion
+tagline: Where Stories Come Alive
+palette:
+  indigo-900: "#120A2B"
+  indigo-800: "#1B1140"
+  saffron-500: "#F58A07"
+  ember-600: "#DD5A0A"
+  gold-500: "#D4950F"
+  parchment-50: "#FBF1E6"
+  white: "#FFFFFF"
+  sky-400: "#4FA3FF"
+  success: "#2E9E6B"
+  error: "#C62828"
+  player-surround: "#18181B"
+video_tokens:
+  bg: indigo-900
+  surface: indigo-800
+  text: white
+  text_dim: "#B9B2D6"
+  accent: saffron-500
+  global: saffron-500
+  local: sky-400
+  flow: gold-500
+  warn: ember-600
+logo:
+  emblem_png: web/assets/emblem.png
+  banner_png: web/assets/banner.png

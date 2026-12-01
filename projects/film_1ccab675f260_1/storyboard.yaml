@@ -1,0 +1,70 @@
+thumbnails:
+  youtube:
+    title: Firefly Field Notes · Footage Edit
+    from:
+      scene: scene_01
+      frame: 0
+    avatar: false
+  reel:
+    title: Firefly Field Notes · Footage Edit
+    from:
+      scene: scene_01
+      frame: 0
+    avatar: false
+scenes:
+- id: scene_01
+  title: A lantern in the grass
+  template: FootageExplainer
+  params:
+    cards:
+    - Watch for the flash
+    - Meet the firefly
+    layout: concept
+    illustration: spark
+    character: false
+    upbeat: false
+    photo: false
+    clips:
+    - 1
+    - 2
+  avatar:
+    mode: off
+    expression: neutral
+  segments:
+  - id: setup
+    text: The garden goes dark, then a tiny green lantern flickers.
+    cue: establish
+    tense: concept
+  - id: explanation
+    text: That light comes from a firefly.
+    cue: explain
+    tense: concept
+  reel_only: false
+- id: scene_02
+  title: A chemical glow
+  template: FootageExplainer
+  params:
+    cards:
+    - Luciferin reacts
+    - Light is released
+    layout: sequence
+    illustration: signal
+    character: false
+    upbeat: false
+    photo: false
+    clips:
+    - 5
+    - 6
+  avatar:
+    mode: off
+    expression: neutral
+  segments:
+  - id: setup
+    text: An enzyme helps a substance called luciferin react with oxygen.
+    cue: establish
+    tense: concept
+  - id: explanation
+    text: The reaction releases light.
+    cue: explain
+    tense: concept
+  reel_only: false

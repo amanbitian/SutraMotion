@@ -1,0 +1,22 @@
+youtube:
+  width: 1920
+  height: 1080
+  fps: 30
+  captions: {mode: sidecar, style: sutramotion_clean, burn: false}
+  safe: {left: 96, right: 96, top: 54, bottom: 54}
+  cover: {width: 1280, height: 720}
+  sting_seconds: 1.5
+reel:
+  width: 1080
+  height: 1920
+  fps: 30
+  captions: {mode: burn_words, style: sutramotion_pop, burn: true}
+  safe: {left: 80, right: 80, top: 250, bottom: 250}
+  content_band: [250, 1150]
+  caption_band: [1150, 1450]
+  avatar_band: [1450, 1670]
+  cover: {width: 1080, height: 1920, grid_crop: {width: 1080, height: 1440}}
+  sting_seconds: 1.0
+encode:
+  video: {codec: libx264, profile: high, pix_fmt: yuv420p, crf_intermediate: 14, crf_final: 18, preset_preview: veryfast, gop: 30}
+  audio: {codec: aac, bitrate: 192k, sample_rate: 48000}
