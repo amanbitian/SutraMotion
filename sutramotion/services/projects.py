@@ -121,17 +121,24 @@ def provider_settings(root: Path, project_id: str, updates: dict | None = None) 
     doc, _ = load_yaml(path)
     if updates is not None:
         allowed = {
-            "tts": {"kokoro", "espeak", "recorded", "qwen3tts"},
+            "tts": {"kokoro", "espeak", "recorded", "qwen3tts", "voxcpm"},
             "align": {"none", "proportional", "whisperx"},
         }
-        if set(updates) - set(allowed):
+        if set(updates) - set(allowed) - {"tts_voice"}:
             raise ValueError("only speech and alignment providers may be updated here")
         providers = doc.setdefault("providers", {})
         for key, value in updates.items():
+            if key == "tts_voice":
+                continue
             if not isinstance(value, str) or value not in allowed[key]:
                 raise ValueError(f"unsupported {key} provider")
             if providers.get(key, {}).get("name") != value:
                 providers[key] = {"name": value}
+        if providers.get("tts", {}).get("name") == "voxcpm" and "tts_voice" in updates:
+            from sutramotion.services.presenter_profiles import clone_database, voice_reference
+            voice = updates["tts_voice"]
+            voice_reference(clone_database(), voice)
+            providers["tts"]["voice"] = voice
         validated = Project.model_validate(doc)
         with TemporaryDirectory(prefix=".settings-", dir=path.parent) as directory:
             pending = Path(directory) / path.name

@@ -1,47 +1,23 @@
 from __future__ import annotations
 
-import ipaddress
 import json
-import os
 from pathlib import Path
-from urllib.error import URLError
-from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from pydantic import ValidationError
 
 from sutramotion.compile.loader import load_project, save_yaml
 from sutramotion.compile.planner import TEMPLATES, compile_plan
+from sutramotion.gpu.gateway import completion
+from sutramotion.gpu.gateway import provider as gateway_provider
 from sutramotion.models.storyboard import Storyboard
 
 
-class _NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
-def _endpoint(provider) -> tuple[str, str]:
-    url = provider.base_url or os.environ.get("SUTRAMOTION_LLM_URL")
-    model = provider.model or os.environ.get("SUTRAMOTION_LLM_MODEL")
-    if not url or not model:
-        raise ValueError("Set SUTRAMOTION_LLM_URL and SUTRAMOTION_LLM_MODEL to use a local drafting model")
-    parsed = urlsplit(url)
-    host = parsed.hostname
-    try:
-        is_loopback = host == "localhost" or bool(host and ipaddress.ip_address(host).is_loopback)
-    except ValueError:
-        is_loopback = False
-    if parsed.scheme not in {"http", "https"} or not is_loopback or parsed.username or parsed.query or parsed.fragment:
-        raise ValueError("the drafting endpoint must be a loopback HTTP URL")
-    return url, model
-
-
 def request_structured(provider, messages: list[dict], schema: type, *, timeout: int = 180, max_tokens: int | None = None,
-                       schema_document: dict | None = None) -> str:
-    url, model = _endpoint(provider)
-    opener = build_opener(ProxyHandler({}), _NoRedirect())
+                       schema_document: dict | None = None, role: str = "writer") -> str:
+    model = gateway_provider(provider).model
     body = {
         "model": model, "messages": messages, "temperature": 0.4,
+        "chat_template_kwargs": {"enable_thinking": False},
         "response_format": {"type": "json_schema", "json_schema": {
             "name": schema.__name__.lower(), "strict": True,
             "schema": schema_document or schema.model_json_schema(by_alias=True),
@@ -49,16 +25,13 @@ def request_structured(provider, messages: list[dict], schema: type, *, timeout:
     }
     if max_tokens is not None:
         body["max_tokens"] = max_tokens
-    request = Request(url.rstrip("/") + "/chat/completions", json.dumps(body).encode(),
-                      headers={"Content-Type": "application/json"})
+    result = completion(body, timeout=timeout, role=role)
     try:
-        with opener.open(request, timeout=timeout) as reply:
-            result = json.loads(reply.read(2_000_000))
         candidate = result["choices"][0]["message"]["content"]
-    except (URLError, OSError, ValueError, KeyError, IndexError, TypeError) as exc:
-        raise RuntimeError("Local drafting endpoint did not return a valid completion") from exc
-    if not isinstance(candidate, str):
-        raise RuntimeError("Local drafting endpoint returned no storyboard text")
+        if not isinstance(candidate, str):
+            raise TypeError("completion is not text")
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError("Dual GPU Studio did not return text") from exc
     return candidate.rsplit("</think>", 1)[-1].strip()
 
 

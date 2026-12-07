@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import os
 from collections.abc import Iterable
 from pathlib import Path
 from tempfile import TemporaryFile
@@ -10,7 +11,14 @@ from sutramotion.jobs.cancellation import checkpoint, run_process
 
 
 def _binary(name: str) -> str:
-    binary = shutil.which(name)
+    binary = os.environ.get("SUTRAMOTION_FFMPEG") if name == "ffmpeg" else None
+    binary = binary or shutil.which(name)
+    if binary is None and name == "ffmpeg":
+        try:
+            import imageio_ffmpeg
+            binary = imageio_ffmpeg.get_ffmpeg_exe()
+        except (ImportError, RuntimeError):
+            pass
     if binary is None:
         raise RuntimeError(f"{name} executable was not found on PATH")
     return binary
@@ -29,12 +37,12 @@ def run_ffmpeg(args: list[str], *, cwd: Path | None = None, timeout: float | Non
     return result
 
 
-def stream_rgb_frames(frames: Iterable[bytes], width: int, height: int, args: list[str]) -> None:
+def stream_rgb_frames(frames: Iterable[bytes], width: int, height: int, args: list[str], *, fps: int = 30) -> None:
     """Feed full-rate RGB frames to FFmpeg without a per-frame image file."""
     command = [
         _binary("ffmpeg"), "-hide_banner", "-loglevel", "error", "-y",
         "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", f"{width}x{height}",
-        "-framerate", "30", "-i", "pipe:0", *args,
+        "-framerate", str(fps), "-i", "pipe:0", *args,
     ]
     with TemporaryFile() as errors, subprocess.Popen(
         command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=errors,

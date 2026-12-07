@@ -1,9 +1,32 @@
-const pages=[['Home','⌂'],['Ideas','✳'],['Projects','▤'],['Explainers','✦'],['Voice Lab','♫'],['Preview','◫'],['Review','◉'],['Queue','≋'],['Facts','◇'],['Publish','↗'],['Settings','⚙']];
+import {presenterEditor} from './presenter-editor.js';
+import {animeStudio} from './anime.js';
+
+const pages=[['Home','⌂'],['Dashboard','▦'],['Ideas','✳'],['Projects','▤'],['Explainers','✦'],['Anime Creation','✧'],['Voice Lab','♫'],['Preview','◫'],['Review','◉'],['Queue','≋'],['Facts','◇'],['Publish','↗'],['Settings','⚙'],['Presenter Studio','◉']];
 const seedIdeas=[{id:1,title:'How attention layers pass information',hook:'A visual walkthrough of local and global attention.',status:'ready',votes:8,tag:'Architecture'},{id:2,title:'Why small models are useful',hook:'A practical look at iteration speed and control.',status:'developing',votes:5,tag:'Explainer'},{id:3,title:'From text to tokens',hook:'Show a synthetic recruitment sentence becoming vectors.',status:'inbox',votes:3,tag:'Basics'}];
 const store={get(k,f){try{return JSON.parse(localStorage.getItem('sm:'+k))??f}catch{return f}},set(k,v){localStorage.setItem('sm:'+k,JSON.stringify(v))}};
 let state={page:'Home',theme:store.get('theme','indigo'),ideas:store.get('ideas',seedIdeas),frame:0,portrait:false,played:store.get('played',false),votes:store.get('votes',[]),toastTimer:null,authRequired:false,user:null,csrf:null,projects:[]};
 const app=document.querySelector('#app');
-async function api(path,options={}){const method=(options.method||'GET').toUpperCase(),headers={...(options.headers||{})};if(options.body){headers['Content-Type']='application/json';options.body=JSON.stringify(options.body)}if(!['GET','HEAD'].includes(method)&&state.csrf)headers['X-SutraMotion']=state.csrf;const response=await fetch(path,{...options,method,headers,credentials:'include'});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error((Array.isArray(data.detail) ? data.detail.map(item=>item.msg).join(", ") : data.detail)||data.message||`Request failed (${response.status})`);return data}
+const anime = animeStudio({app, api, esc, isActive: () => state.user && state.page === 'Anime Creation',
+    notify: toast, renderApp: render});
+const presenter = presenterEditor({app, api, esc, active: () => state.user && state.page === 'Presenter Studio',
+    notify: toast, renderApp: render, setProfiles: profiles => { state.presenterProfiles = profiles; }});
+async function api(path, options = {}, retried = false) {
+    const method = (options.method || 'GET').toUpperCase();
+    const headers = {...(options.headers || {})};
+    const body = options.body ? JSON.stringify(options.body) : undefined;
+    if (body) headers['Content-Type'] = 'application/json';
+    if (!['GET', 'HEAD'].includes(method) && state.csrf) headers['X-SutraMotion'] = state.csrf;
+    const response = await fetch(path, {...options, body, method, headers, credentials: 'include'});
+    const data = await response.json().catch(() => ({}));
+    // A restarted server issues a new request token. Fetch it and send the request once more.
+    if (response.status === 403 && data.detail === 'Invalid request token' && !retried) {
+        state.csrf = (await api('/api/me')).csrf_token;
+        return api(path, options, true);
+    }
+    if (!response.ok) throw new Error((Array.isArray(data.detail) ? data.detail.map(item => item.msg).join(', ')
+        : data.detail) || data.message || `Request failed (${response.status})`);
+    return data;
+}
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(msg){const old=document.querySelector('.toast');if(old)old.remove();const el=document.createElement('div');el.className='toast';el.textContent=msg;document.body.append(el);clearTimeout(state.toastTimer);state.toastTimer=setTimeout(()=>el.remove(),2600)}
 function button(label,action,kind='btn'){return `<button class="${kind}" data-action="${esc(action)}">${label}</button>`}
@@ -21,9 +44,9 @@ function queue(){return `${heading('Production queue','Keep the work visible.','
 function facts(){return `${heading('Fact desk','Every claim has a source.','Verify values against your checkpoint before moving facts to approved.',button('Save fact review','save-facts','btn primary'))}<div class="card"><table class="table"><thead><tr><th>Fact</th><th>Value</th><th>Kind</th><th>Visibility</th><th>Status</th><th>Evidence</th></tr></thead><tbody>${[['model.name','Example model','concept','public','draft','Fixed'],['model.parameter_count','347.47 million','implemented','public','draft','Checkpoint weights'],['architecture.layer_count','30','implemented','public','draft','config.json'],['architecture.local_layers','24','implemented','public','draft','config.json'],['architecture.global_layers','6','implemented','public','draft','config.json'],['training.tokens_total','Pending','measured','public','draft','Training logs'],['context.target','Pending','target','public','draft','Roadmap']].map(r=>`<tr>${r.map((x,i)=>`<td>${i===4?`<span class="pill gray">${x}</span>`:x}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="subtle">Values are examples from the reference brief, marked draft. Do not treat them as verified model facts.</p></div>`}
 function publish(){return `${heading('Release desk','Ship with confidence.','Approvals bind to the exact video, captions, cover, and public manifest.',button('Check bundles','refresh','btn'))}<div class="grid two">${card('Bundles',`<div class="empty">No rendered bundles exist yet.</div><p class="subtle">Draft builds cannot be approved or published. Release bundles require verified facts, accepted takes, and an approved presenter rig.</p>`)}${card('Release gates',`<div class="needs">${['Approved public facts','Release-eligible voice take','Approved presenter rig','Blocking QC passed','Reviewer watched ≥ 98%','SHA256SUMS generated'].map((x,i)=>`<div class="need"><i>◷</i><span>${x}<small>${i<3?'Waiting for owner setup':'Waiting for rendered bundle'}</small></span></div>`).join('')}</div>`)}</div>`}
 function settings(){return `${heading('Studio settings','Make the studio yours.','Brand, providers, team roles, and storage behavior.',button('Save settings','save-settings','btn primary'))}<div class="grid two">${card('Brand identity',`<div style="display:flex;align-items:center;gap:15px"><img src="../web/assets/emblem.png" style="width:64px;height:64px;object-fit:contain"/><div><strong>SutraMotion</strong><div class="subtle">Where Stories Come Alive</div></div></div><img src="../web/assets/banner.png" alt="SutraMotion Stories in Motion banner" style="width:100%;max-height:130px;object-fit:cover;object-position:center 55%;border-radius:8px;margin-top:12px"/><p class="subtle">Supplied SutraMotion emblem and banner. Theme switching uses the brand palette.</p><div class="actions">${button('Indigo theme','theme-indigo','btn')}${button('Parchment theme','theme-paper','btn')}</div>`)}${card('Provider setup',`<div class="needs"><div class="need"><i>♫</i><span>Kokoro draft voice<small>Provider environment not configured</small></span></div><div class="need"><i>⚙</i><span>GPU workers<small>Not touched during model training</small></span></div><div class="need"><i>◇</i><span>Local LLM endpoint<small>Optional · not connected</small></span></div></div>`)}${card('Team access',`<p class="subtle">Roles in the full app: Owner · Producer · Reviewer · Viewer. Authentication setup is required before LAN deployment.</p>`)}${card('Storage cleanup',`<p class="subtle">Cache is empty. Cleanup will require a dry run and respects pinned release bundles and accepted takes.</p>${button('Preview cleanup','gc','btn')}`)}</div>`}
-function body(){if(state.user){const connected=liveBody();if(connected!==null)return connected}switch(state.page){case'Explainers':return heading('Production','Animated explainers','Sign in to the local studio to create a draft.');case'Home':return home();case'Ideas':return ideaBoard();case'Projects':case'Storyboard':return state.page==='Storyboard'?storyboard():projects();case'Voice Lab':return voice();case'Preview':return preview();case'Review':return review();case'Queue':return queue();case'Facts':return facts();case'Publish':return publish();default:return settings()}}
+function body(){if(state.user){const connected=liveBody();if(connected!==null)return connected}switch(state.page){case'Dashboard':return heading('Workspace','Dashboard','Sign in to the local studio to see your videos.');case'Anime Creation':return heading('Production','Story Studio','Sign in to create and view episodes.');case'Explainers':return heading('Production','Animated explainers','Sign in to the local studio to create a draft.');case'Home':return home();case'Ideas':return ideaBoard();case'Projects':case'Storyboard':return state.page==='Storyboard'?storyboard():projects();case'Voice Lab':return voice();case'Preview':return preview();case'Review':return review();case'Queue':return queue();case'Facts':return facts();case'Publish':return publish();default:return settings()}}
 function login(){return `<div class="login-wrap"><form id="login-form" class="card login-card"><img src="../web/assets/emblem.png" alt="SutraMotion"/><div class="eyebrow">LOCAL PRODUCTION STUDIO</div><h1>Welcome back.</h1><p class="subtle">Sign in with your SutraMotion account.</p><label>Username or email<input name="username" class="field" autocomplete="username" required></label><label>Password<input name="password" type="password" class="field" autocomplete="current-password" required></label><button class="btn primary">Sign in</button><div class="subtle">Create the first owner with <code>sutramotion user add NAME --role owner</code>.</div></form></div>`}
-function render(){document.documentElement.dataset.theme=state.theme;if(state.authRequired){app.innerHTML=login();return}const mobile=['Home','Projects','Explainers','Review','Queue'];const nav=(items,cls='')=>`<nav class="nav ${cls}">${items.map(([name,icon])=>`<button class="${state.page===name?'active':''}" data-page="${name}"><span class="ico">${icon}</span>${name}</button>`).join('')}</nav>`;app.innerHTML=`<div class="shell"><aside class="sidebar"><div class="brand"><img src="../web/assets/emblem.png" alt="SutraMotion emblem"><div><strong>SutraMotion</strong><small>Stories in motion</small></div></div><div><div class="nav-label">Workspace</div>${nav(pages.slice(0,4))}</div><div><div class="nav-label">Production</div>${nav(pages.slice(4,8))}</div><div><div class="nav-label">Manage</div>${nav(pages.slice(8))}</div><div class="side-bottom"><div class="training-note"><b>${state.gpus?.state==='enabled'?'GPU scheduling enabled':'GPU scheduling disabled'}</b></div><div class="user"><div class="avatar">${esc((state.user?.name||'AP').slice(0,2).toUpperCase())}</div><span>${esc(state.user?.name||'Aman Pratap')}<small>${esc(state.user?.role||'Local demo')} · local studio</small></span></div></div>${nav(pages.filter(p=>mobile.includes(p[0])),'mobile-nav')}</aside><main class="main"><header class="topbar"><div class="crumb">Studio <span> / </span><b>${state.page}</b></div><div class="top-actions"><span class="pill gray hide-mobile">LOCAL WORKSPACE</span>${button('⌕','search','icon-btn')} ${button(state.theme==='indigo'?'◐':'☼','theme-toggle','icon-btn')}${state.user?button('↪','logout','icon-btn'):''}</div></header><div class="content">${body()}</div></main></div>`;}
+function render(){document.documentElement.dataset.theme=state.theme;if(state.authRequired){app.innerHTML=login();return}const mobile=['Home','Dashboard','Projects','Explainers','Anime Creation','Review','Queue','Presenter Studio'];const nav=(items,cls='')=>`<nav class="nav ${cls}">${items.map(([name,icon])=>`<button class="${state.page===name?'active':''}" data-page="${name}"><span class="ico" aria-hidden="true">${icon}</span>${name}</button>`).join('')}</nav>`;app.innerHTML=`<div class="shell"><aside class="sidebar"><div class="brand"><img src="../web/assets/emblem.png" alt="SutraMotion emblem"><div><strong>SutraMotion</strong><small>Stories in motion</small></div></div><div><div class="nav-label">Workspace</div>${nav(pages.slice(0,5))}</div><div><div class="nav-label">Production</div>${nav(pages.slice(5,10))}</div><div><div class="nav-label">Manage</div>${nav(pages.slice(10))}</div><div class="side-bottom"><div class="training-note"><b>${state.gpus?.state==='enabled'?'GPU scheduling enabled':'Models run in Dual GPU Studio'}</b></div><div class="user"><div class="avatar">${esc((state.user?.name||'AP').slice(0,2).toUpperCase())}</div><span>${esc(state.user?.name||'Aman Pratap')}<small>${esc(state.user?.role||'Local demo')} · local studio</small></span></div></div>${nav(pages.filter(p=>mobile.includes(p[0])),'mobile-nav')}</aside><main class="main"><header class="topbar"><div class="crumb">Studio <span> / </span><b>${state.page}</b></div><div class="top-actions"><span class="pill gray hide-mobile">LOCAL WORKSPACE</span>${button('⌕','search','icon-btn')} ${button(state.theme==='indigo'?'◐':'☼','theme-toggle','icon-btn')}${state.user&&!state.user.no_login?button('↪','logout','icon-btn'):''}</div></header><div class="content">${body()}</div></main></div>`;}
 function page(name) {
     state.page = name;
     render();
@@ -105,13 +128,20 @@ function explainerWorkspace(producer) {
             ${index === 0 ? 'checked' : ''}><span><strong>${esc(item.name)}</strong><small>${esc(item.description)}</small></span></label>`).join('');
     const film = state.filmBundle;
     const status = state.filmStatus;
+    const proposal = state.filmProposal?.project === selected?.id ? state.filmProposal : null;
+    const edit = state.filmEdit?.project === selected?.id ? state.filmEdit : null;
+    const summary = (title, scene) => `<section><h3>${title}</h3><strong>${esc(scene.title)}</strong>
+        ${scene.segments.map(segment => `<p>${esc(segment.text)}</p>`).join('')}
+        <p class="subtle">${esc([scene.params?.illustration, ...(scene.params?.cards || [])].filter(Boolean).join(' · '))}</p>
+        ${scene.params?.math_diagram ? `<p class="subtle">3D diagram: ${esc(scene.params.math_diagram.kind)} · ${esc(
+            [...scene.params.math_diagram.labels, ...(scene.params.math_diagram.details || [])].join(' · '))}</p>` : ''}</section>`;
     const selectedPanel = selected ? card(esc(selected.title), `
         <p class="subtle">${esc(catalog.styles[selected.style.preset]?.name || selected.style.preset)}
             · ${selected.episodes > 1 ? 'Episode ' + selected.episode + ' of ' + selected.episodes : 'Standalone film'}</p>
         ${selected.footage ? '<p class="subtle">Edited from original footage</p>' : ''}
         ${selected.source === 'pasted_script' ? '<p class="subtle">Created from your script</p>' : ''}
         <p class="subtle">Video route · ${selected.renderer === 'threejs' ? 'Three.js animated workflow' : 'Classic SutraMotion'}</p>
-        ${status ? `<p role="status">${esc(status.state)} ${status.error ? '· ' + esc(status.error) : ''}</p>` : ''}
+        ${status ? `<div id="film-status" role="status">${jobStatus(status)}</div>` : tokenLine(selected.tokens)}
         ${film ? `<label>Watch a draft<select id="film-bundle" class="field">${state.filmBundles.map(item => `
             <option value="${esc(item.id)}" ${item.id === film.id ? 'selected' : ''}>${item.scene_preview ? 'Scene preview' : 'Full draft'}
             · ${esc(item.format === 'reel' ? 'Reel' : 'YouTube')} · ${esc(item.id.slice(0, 8))}</option>`).join('')}</select></label>
@@ -133,19 +163,25 @@ function explainerWorkspace(producer) {
             <label>Scene<select class="field" name="scene">${state.filmStoryboard.scenes.map(scene =>
                 `<option value="${esc(scene.id)}" ${state.filmEditScene === scene.id ? 'selected' : ''}>${esc(scene.title)}</option>`).join('')}</select></label>
             <label>Revision<textarea class="field" name="instruction" rows="3" minlength="3" maxlength="1000"
-                placeholder="Make the opening shorter and more upbeat" required></textarea></label>
-            <div class="actions"><button class="btn primary">Revise and preview scene</button>
-                <label><input name="full" type="checkbox"> Rebuild full draft</label></div>
+                placeholder="Make the opening shorter and more upbeat" required>${esc(edit?.instruction || '')}</textarea></label>
+            <div class="actions"><button class="btn primary" ${edit?.stage === 'working' ? 'disabled' : ''}>${
+                edit?.stage === 'working' ? 'Working…' : 'Review AI edit'}</button>
+                <label><input name="full" type="checkbox" ${edit?.full ? 'checked' : ''}> Rebuild full draft</label></div>
+            <p id="film-revise-status" role="status" ${edit ? '' : 'hidden'}>${esc(editNote(edit))}</p>
         </form><p>${button('Preview selected scene', 'live-film-render:scene', 'btn ghost')}
         ${button('Render full draft', 'live-film-render', 'btn ghost')}
         ${catalog.comfyui && !selected.footage ? button('Generate scene artwork', 'live-film-art', 'btn ghost') : ''}</p>` : ''}
+        ${proposal ? `<form id="film-apply"><h3>Proposed scene edit</h3><div class="grid two">
+            ${summary('Current', proposal.before)}${summary('Proposed', proposal.scene)}</div>
+            <button class="btn primary">${proposal.preview ? 'Apply and preview scene' : 'Apply and rebuild film'}</button>
+            <button class="btn" type="submit" value="discard">Discard</button></form>` : ''}
     `) : card('Drafts', '<p class="subtle">Choose a film to preview or revise.</p>');
     const form = producer && catalog ? card('New explainer', `<form id="film-create">
         <fieldset><legend>Video creation route</legend><div class="film-styles">
-            <label class="film-style"><input type="radio" name="renderer" value="classic" checked>
-                <span><strong>Classic SutraMotion</strong><small>Storyboard, captions, and video from the existing renderer.</small></span></label>
-            <label class="film-style"><input type="radio" name="renderer" value="threejs">
+            <label class="film-style"><input type="radio" name="renderer" value="threejs" checked>
                 <span><strong>Three.js animated workflow</strong><small>Three-dimensional animated visuals, with SutraMotion narration and captions.</small></span></label>
+            <label class="film-style"><input type="radio" name="renderer" value="classic">
+                <span><strong>Classic SutraMotion</strong><small>Storyboard, captions, and video from the existing renderer.</small></span></label>
         </div></fieldset>
         <label>Start with<select id="film-source" name="source" class="field">
             <option value="idea">An idea</option><option value="script">Paste script</option>
@@ -163,7 +199,8 @@ function explainerWorkspace(producer) {
         <label>Reuse a saved style<select class="field" name="reuse_style"><option value="">Use the selected preset</option>
             ${savedStyles.map(item => `<option value="${esc(item.id)}">${esc(item.style_name)}</option>`).join('')}</select></label>
         <div class="form-row">
-            <label data-film-idea-only>Target seconds<input class="field" name="seconds" type="number" min="12" max="120" value="30"></label>
+            <label data-film-idea-only>Target seconds<input class="field" name="seconds" type="number" min="12" max="10800" value="30">
+                <small class="subtle" id="film-length"></small></label>
             <label>Format<select class="field" name="format"><option value="youtube">YouTube · 16:9</option>
                 <option value="reel">Reel · 9:16</option><option value="both">Both formats</option></select></label>
             <label data-film-idea-only>Episodes<input class="field" name="episodes" type="number" min="1" max="4" value="1"></label>
@@ -202,11 +239,13 @@ function explainerWorkspace(producer) {
             <p class="subtle">Up to 12 MB per file.</p>
         </details>
         <label><input type="checkbox" name="render_now" checked> Render a draft after creating the storyboard</label>
-        <p id="film-create-status" role="status"></p><button class="btn primary">Create explainer</button>
+        <p id="film-create-status" role="status"></p><button class="btn primary">Create with local model</button>
     </form>`) : '';
     return heading('Production', 'Animated explainers', 'Turn an idea, script, or recording into a narrated film.',
         button('Refresh drafts', 'live-refresh'))
+        + (producer ? modelCard() : '')
         + (state.liveError ? `<p role="alert">${esc(state.liveError)}</p>` : '')
+        + (status && !selected ? `<div id="film-status" role="status">${jobStatus(status)}</div>` : '')
         + `<div class="grid two">${form}<div class="grid"><label>Your films
             <select class="field" id="film-picker"><option value="">Choose a film</option>
             ${(catalog?.projects || []).map(item => `<option value="${esc(item.id)}" ${item.id === state.filmId ? 'selected' : ''}>
@@ -223,10 +262,113 @@ app.addEventListener('change', event => {
         fieldset.hidden = disabled;
         fieldset.disabled = disabled;
     });
+    form.querySelector('button.primary').textContent = isScript ? 'Create from your script' : 'Create with local model';
     form.querySelectorAll('[data-film-idea-only]').forEach(element => {
         element.hidden = isScript;
         element.querySelectorAll('input').forEach(input => { input.disabled = isScript; });
     });
+});
+
+function editNote(edit) {
+    if (!edit) return '';
+    if (edit.stage === 'working') return `The local model is rewriting this scene… ${
+        Math.round((Date.now() - edit.started) / 1000)} s so far. Nothing changes until you apply it.`;
+    if (edit.stage === 'ready') return 'The new version is ready below. Apply it or discard it.';
+    if (edit.stage === 'applied') return 'Applied. The rebuild is queued; its progress shows at the top of this panel.';
+    return 'The edit did not run: ' + edit.error;
+}
+
+setInterval(() => {
+    const note = document.querySelector('#film-revise-status');
+    if (note && state.filmEdit?.stage === 'working') note.textContent = editNote(state.filmEdit);
+}, 1000);
+
+function duration(seconds) {
+    if (seconds < 90) return Math.max(1, Math.round(seconds)) + ' s';
+    const minutes = Math.round(seconds / 60);
+    return minutes < 60 ? minutes + ' min' : Math.floor(minutes / 60) + ' h ' + (minutes % 60) + ' min';
+}
+
+// Reels and Shorts are short; a YouTube video can run as long as you like.
+app.addEventListener('input', event => {
+    const form = event.target.form;
+    if (form?.id !== 'film-create' || !['seconds', 'format'].includes(event.target.name)) return;
+    const input = form.elements.seconds;
+    const reel = form.elements.format.value !== 'youtube';
+    input.max = reel ? 180 : 10800;
+    form.querySelector('#film-length').textContent = reel ? 'A Reel runs up to 180 seconds.'
+        : Number(input.value) >= 60 ? 'About ' + duration(Number(input.value)) + ' of video.' : '';
+});
+
+function jobStatus(job) {
+    const eta = job.eta;
+    let time = '';
+    if (eta && eta.remaining === null) time = 'no time estimate yet';
+    else if (eta?.starts_in) time = `starts in about ${duration(eta.starts_in)}, then takes about ${duration(eta.remaining)}`;
+    else if (eta) time = `about ${duration(eta.remaining)} left`;
+    const steps = (eta?.steps || []).map(step => {
+        const count = step.total > 1 ? ` · ${step.done} of ${step.total}` : '';
+        const left = step.state === 'completed' ? 'done'
+            : (step.state === 'pending' ? 'waiting · ' : '') + 'about ' + duration(step.remaining);
+        return `<p class="subtle">${esc(step.name)}${count} · ${left}</p>`;
+    }).join('');
+    return `<p>${esc(job.state)}${time ? ' · ' + time : ''}${job.error ? ' · ' + esc(job.error) : ''}</p>${steps}${tokenLine(job.tokens)}`;
+}
+
+// What the language model read and wrote for one video, including its later AI edits.
+function tokenLine(tokens) {
+    if (!tokens) return '';
+    const count = value => value.toLocaleString('en-US');
+    return `<p class="subtle">Language model · ${count(tokens.input + tokens.output)} tokens (${count(tokens.input)} in,
+        ${count(tokens.output)} out) · ${count(tokens.requests)} ${tokens.requests === 1 ? 'request' : 'requests'}</p>`;
+}
+
+// The picker redraws only itself, so choosing a model keeps what is typed in the other forms.
+function modelCard() {
+    const llm = state.llm;
+    const option = item => `<option value="${esc(item.id)}" ${item.id === llm.model ? 'selected' : ''}>${esc(item.id)}</option>`;
+    const group = (label, items) => items.length ? `<optgroup label="${label}">${items.map(option).join('')}</optgroup>` : '';
+    let content = '<p class="subtle">Connecting to Dual GPU Studio…</p>';
+    if (llm) {
+        const loaded = llm.models.filter(item => item.loaded);
+        const missing = !llm.models.some(item => item.id === llm.model);
+        const note = !llm.connected ? llm.error
+            : missing ? 'This model is not in Dual GPU Studio. Choose another.'
+            : loaded.some(item => item.id === llm.model) ? 'Connected. This model is loaded.'
+            : 'Connected. This model loads on first use, which can take a few minutes.';
+        content = `<label>Model<select class="field" id="llm-model" ${llm.connected ? '' : 'disabled'}>
+                ${missing ? option({id: llm.model}) : ''}
+                ${group('Loaded now', loaded)}${group('Loads on first use', llm.models.filter(item => !item.loaded))}
+            </select></label>
+            <p class="subtle" role="status">${esc(note)}</p>
+            <details ${llm.connected ? '' : 'open'}><summary>Dual GPU Studio address</summary>
+                <input class="field" id="llm-url" value="${esc(llm.url)}" aria-label="Dual GPU Studio address">
+                <button type="button" class="btn" id="llm-connect">Connect</button></details>`;
+    }
+    return `<div id="llm-card">${card('Local model · writes your scripts and edits', content)}</div>`;
+}
+
+function showModels() {
+    const element = document.querySelector('#llm-card');
+    if (element) element.outerHTML = modelCard();
+}
+
+async function loadModels(choice) {
+    try {
+        state.llm = await api('/api/llm', choice ? {method: 'PUT', body: choice} : {});
+        if (choice) toast(state.llm.connected ? 'Saved' : state.llm.error);
+    } catch (error) {
+        toast(error.message);
+    }
+    showModels();
+}
+
+app.addEventListener('change', event => {
+    if (event.target.id === 'llm-model') loadModels({url: state.llm.url, model: event.target.value});
+});
+app.addEventListener('click', event => {
+    if (event.target.id !== 'llm-connect') return;
+    loadModels({url: document.querySelector('#llm-url').value, model: state.llm.model});
 });
 
 async function filmMedia(file, limit) {
@@ -242,7 +384,7 @@ async function filmMedia(file, limit) {
 
 app.addEventListener('submit', async event => {
     const form = event.target;
-    if (!['film-create', 'film-revise', 'film-edit'].includes(form.id)) return;
+    if (!['film-create', 'film-revise', 'film-edit', 'film-apply'].includes(form.id)) return;
     event.preventDefault();
     const submit = form.querySelector('button[type="submit"], button');
     submit.disabled = true;
@@ -261,20 +403,24 @@ app.addEventListener('submit', async event => {
             if (fields.get('footage')?.size) status.textContent = 'Transcribing the recording locally and planning the cuts…';
             const files = await Promise.all(media.map(key => filmMedia(fields.get(key),
                 ['footage', 'screen'].includes(key) ? 36 : 12)));
-            const result = await post('/api/explainers', {
+            const payload = {
                 idea: fields.get(isScript ? 'script_title' : 'idea').trim(),
                 script: isScript ? fields.get('script') : null,
                 seconds: isScript ? 30 : Number(fields.get('seconds')),
                 format: fields.get('format'), episodes: isScript ? 1 : Number(fields.get('episodes')),
                 voice: fields.get('voice'), audio: fields.get('audio'), character: fields.has('character'),
                 align: fields.get('align'), video_device: fields.get('video_device'), render_now: fields.has('render_now'),
-                renderer: fields.get('renderer') || 'classic',
+                renderer: fields.get('renderer') || 'threejs',
                 reuse_style: fields.get('reuse_style') || null, style_name: fields.get('style_name'), style,
                 ...Object.fromEntries(media.map((key, index) => [key, files[index]])),
-            });
-            state.filmId = result.projects[0].id;
-            state.filmJob = result.projects[0].job_id;
+            };
+            const queued = payload.episodes === 1 && files.every(file => !file);
+            const result = await post(queued ? '/api/explainers/local' : '/api/explainers', payload);
+            const item = queued ? result : result.projects[0];
+            state.filmId = item.id;
+            state.filmJob = item.job_id;
             state.filmBundleId = null;
+            state.filmProposal = null;
             toast(state.filmJob ? 'Draft queued' : 'Storyboard created');
         } else if (form.id === 'film-edit') {
             const story = structuredClone(state.filmStoryboard);
@@ -303,15 +449,43 @@ app.addEventListener('submit', async event => {
                 state.filmBundleId = null;
                 toast('Scene saved and preview queued');
             } else toast('Scene saved');
-        } else {
-            const id = encodeURIComponent(state.filmId);
+        } else if (form.id === 'film-revise') {
+            const project = state.filmId;
+            const id = encodeURIComponent(project);
             const scene = encodeURIComponent(fields.get('scene'));
-            const result = await post(`/api/explainers/${id}/scenes/${scene}/revise`, {
-                instruction: fields.get('instruction'), preview: !fields.has('full'),
-            });
-            state.filmJob = result.job_id;
-            state.filmBundleId = null;
-            toast('Revised draft queued');
+            const preview = !fields.has('full');
+            const edit = {project, instruction: fields.get('instruction'), full: !preview, stage: 'working', started: Date.now()};
+            state.filmEdit = edit;
+            state.filmEditScene = fields.get('scene');
+            state.filmProposal = null;
+            render();
+            try {
+                const result = await post(`/api/explainers/${id}/scenes/${scene}/proposal`, {instruction: edit.instruction, preview});
+                edit.stage = 'ready';
+                state.filmProposal = {...result, project, preview};
+            } catch (error) {
+                Object.assign(edit, {stage: 'failed', error: error.message});
+                toast(error.message);
+            }
+            if (state.page === 'Explainers' && state.filmId === project) {
+                render();
+                document.querySelector(edit.stage === 'ready' ? '#film-apply' : '#film-revise-status')
+                    ?.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+            }
+            return;
+        } else {
+            const pending = state.filmProposal;
+            if (!pending || pending.project !== state.filmId) return;
+            if (event.submitter?.value !== 'discard') {
+                const endpoint = `/api/explainers/${encodeURIComponent(pending.project)}/scenes/${encodeURIComponent(pending.scene.id)}/apply`;
+                const result = await post(endpoint, {scene: pending.scene, revision: pending.revision, preview: pending.preview});
+                if (state.filmId !== pending.project) return;
+                state.filmJob = result.job_id;
+                state.filmBundleId = null;
+                toast('Revised draft queued');
+                if (state.filmEdit) state.filmEdit.stage = 'applied';
+            } else state.filmEdit = null;
+            state.filmProposal = null;
         }
         await refreshLive('Explainers');
     } catch (error) {
@@ -322,11 +496,110 @@ app.addEventListener('submit', async event => {
     }
 });
 
+// Minutes and seconds, for a log where "12 min" is too coarse.
+function exact(seconds) {
+    if (!seconds) return '—';
+    const total = Math.max(1, Math.round(seconds));
+    if (total < 60) return total + ' s';
+    if (total < 3600) return Math.floor(total / 60) + ' min ' + (total % 60) + ' s';
+    return Math.floor(total / 3600) + ' h ' + Math.floor(total % 3600 / 60) + ' min';
+}
+
+function dashboard() {
+    const data = state.dashboard;
+    const header = heading('Workspace', 'Dashboard', 'Time and language-model tokens for every video.',
+        button('Refresh', 'live-refresh')) + (state.liveError ? `<p role="alert">${esc(state.liveError)}</p>` : '');
+    if (!data) return header + '<p class="subtle">Loading…</p>';
+    const count = value => (value || 0).toLocaleString('en-US');
+    const when = value => value ? new Date(value).toLocaleString() : '—';
+    const tile = (label, value, note) => `<section class="card"><small class="subtle">${label}</small>
+        <strong>${value}</strong><small class="subtle">${note}</small></section>`;
+    const table = (headings, rows) => `<div class="table-scroll"><table class="table"><thead><tr>${headings.map(name =>
+        `<th>${name}</th>`).join('')}</tr></thead><tbody>${rows.map(row =>
+        `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    const totals = data.totals;
+    const videos = data.videos.map(video => {
+        const facts = [
+            ['Status', video.state + (video.error ? ' · ' + video.error : '')],
+            ['Formats', video.formats.join(', ')],
+            ['Renderer', video.renderer === 'threejs' ? 'Three.js' : video.renderer],
+            ['Scenes', video.scenes],
+            ['Length asked for', video.requested_seconds && exact(video.requested_seconds)],
+            ['File size', video.bytes && (video.bytes / 1024 ** 2).toFixed(1) + ' MB'],
+            ['Animation drawn on', video.devices?.motion_graphics?.toUpperCase()],
+            ['Final encoding on', video.devices?.final_encode?.toUpperCase()],
+            ['Model', video.models.join(', ')],
+            ['Time waiting on the model', video.model_seconds && exact(video.model_seconds)],
+            ['Folder', video.folder],
+        ].filter(([, value]) => value);
+        return `<details class="card video-log"><summary>
+            <span class="video-name"><strong>${esc(video.title)}</strong>
+                <small class="subtle">${esc(video.type)} · ${esc(when(video.created))} · ${esc(video.state)}</small></span>
+            <span><b>${exact(video.video_seconds)}</b><small class="subtle">video length</small></span>
+            <span><b>${exact(video.making_seconds)}</b><small class="subtle">time to make</small></span>
+            <span><b>${video.requests ? count(video.input + video.output) : '—'}</b><small class="subtle">tokens</small></span>
+        </summary>
+        <dl>${facts.map(([name, value]) => `<dt>${name}</dt><dd>${esc(value)}</dd>`).join('')}</dl>
+        ${video.steps?.length ? '<h3>Time by step, latest full build</h3>' + table(['Step', 'Took'],
+            video.steps.map(step => [esc(step.name), exact(step.seconds)])) : ''}
+        ${video.jobs.length ? '<h3>Runs</h3>' + table(['What', 'When', 'Result', 'Took'],
+            video.jobs.map(job => [esc(job.what), esc(when(job.at)), esc(job.state), exact(job.seconds)])) : ''}
+        ${video.requests ? `<h3>Model requests: ${count(video.requests)} · ${count(video.input)} tokens in,
+            ${count(video.output)} out</h3>` + table(['When', 'For', 'In', 'Out', 'Took'], video.request_log.map(item =>
+            [esc(when(item.at)), esc(item.task), count(item.input), count(item.output), exact(item.seconds)])) : ''}
+        </details>`;
+    }).join('');
+    return header + `<div class="stats">
+        ${tile('Videos', count(totals.videos), exact(totals.video_seconds) + ' of finished video')}
+        ${tile('Tokens', count(totals.input + totals.output), count(totals.input) + ' in · ' + count(totals.output) + ' out')}
+        ${tile('Model requests', count(totals.requests), exact(totals.model_seconds) + ' waiting on the model')}
+        ${tile('Time making videos', exact(totals.making_seconds), 'all runs, including rebuilds')}
+    </div><div class="grid">${videos || '<p class="subtle">No videos yet.</p>'}</div>`;
+}
+
+function presenterWorkspace(producer) {
+    const section = presenter.section();
+    const intro = heading('Studio', 'Presenter Studio', 'Create voices and avatars, then use them in presenter videos.');
+    const error = state.liveError ? `<p role="alert">${esc(state.liveError)}</p>` : '';
+    const tools = presenter.view(producer);
+    const content = section === 'editor' ? tools + presenterVideoTools(producer)
+        : tools + presenterProfiles(section === 'voice' ? 'voice' : 'presenter', producer);
+    return intro + presenter.switcher() + error
+        + `<div id="presenter-workspace" role="tabpanel" aria-labelledby="presenter-tab-${section}">${content}</div>`;
+}
+
+function presenterProfiles(kind, producer) {
+    const profiles = (state.presenterProfiles || []).filter(profile => profile.kind === kind);
+    const rows = profiles.map(profile => `<tr>
+        <td>${esc(profile.name)}</td><td>${esc(profile.version ?? 'None')}</td>
+        <td>${esc(profile.consent)}${profile.consent_audio ? ` <a href="/api/presenter-studio/editor/media/${esc(profile.consent_audio)}">Listen</a>` : ''}</td>
+    </tr>`).join('');
+    const usable = profiles.filter(profile => profile.active_version);
+    const consentForm = producer && usable.length ? card('Record profile consent', `<form id="presenter-consent">
+        <label>Profile <select class="field" name="profile">${usable.map(profile =>
+            `<option value="${esc(profile.id)}">${esc(profile.name)} · version ${esc(profile.version)}</option>`).join('')}</select></label>
+        <label>Person <input class="field" name="subject" required maxlength="200"></label>
+        <label>Consent statement <textarea class="field" name="statement" required minlength="10" maxlength="2000"></textarea></label>
+        <label>Recorded consent <select class="field" name="audio">${presenter.audioChoices()}</select></label>
+        <button class="btn primary">Record consent</button>
+    </form>`) : '';
+    return card(kind === 'voice' ? 'Voice profiles' : 'Avatar profiles', rows ? `<table class="table">
+        <thead><tr><th>Name</th><th>Active version</th><th>Consent</th></tr></thead><tbody>${rows}</tbody></table>`
+        : '<p>No profiles loaded.</p>') + consentForm;
+}
+
+function presenterVideoTools(producer) {
+    return (producer ? card('Compose an existing presenter video', `<form id="presenter-compose"><p class="subtle">Use a completed lip-synced render from the clone. Choose its placement on a solid-color background.</p><label>Presenter render <select class="field" name="asset_id" required>${(state.presenterRenders || []).map(item => `<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('')}</select></label><label>Layout <select class="field" name="layout"><option value="bubble">Corner bubble</option><option value="side">Side by side</option><option value="full">Full screen</option></select></label><label>Background <input type="color" name="color" value="#21162e"></label><button class="btn primary" ${state.presenterRenders?.length ? '' : 'disabled'}>Queue composition</button></form>${state.compositionJob ? `<p>Composition: ${esc(state.compositionJob.state)} ${esc(state.compositionJob.error || '')}</p>${state.compositionJob.state === 'completed' ? `<video controls style="max-width:100%" src="/api/presenter-studio/compositions/${esc(state.compositionJob.id)}"></video><p><a href="/api/presenter-studio/compositions/${esc(state.compositionJob.id)}">Download video</a></p>` : ''}` : ''}`) : '') + (producer ? card('Personalised explainer batch', `<form id="presenter-batch"><p class="subtle">Create one narrated explainer per CSV row. Use column names like {{name}} in the title or script. Use the Video Editor batch controls for presenter videos.</p><label>Title template <input class="field" name="title" placeholder="A message for {{name}}" required maxlength="2400"></label><label>Script template <textarea class="field" name="script" placeholder="Hello {{name}}, welcome to {{company}}." required minlength="2" maxlength="50000"></textarea></label><label>CSV data <textarea class="field" name="csv" placeholder="name,company&#10;Asha,Acme" required maxlength="500000"></textarea></label><label>Format <select class="field" name="format"><option value="youtube">YouTube</option><option value="reel">Reel</option><option value="both">Both</option></select></label><button class="btn primary">Queue batch</button></form>`) + card('Document to video', `<form id="presenter-document"><p class="subtle">Extract text from a PDF, DOCX, TXT or Markdown file and draft a script using Dual GPU Studio. Review the result before queuing an explainer.</p><label>Document <input type="file" class="field" name="document" accept=".pdf,.docx,.txt,.md" required></label><label>Direction <input class="field" name="instruction" maxlength="1000" placeholder="Who is this video for?"></label><button class="btn primary">Draft script</button></form><form id="presenter-document-video" hidden><label>Title <input class="field" name="idea" maxlength="100" required></label><label>Script <textarea class="field" name="script" maxlength="20000" required></textarea></label><button class="btn primary">Queue explainer</button> <button class="btn" type="button" id="presenter-open-script">Open in presenter editor</button></form>`) : '');
+}
+
 function liveBody() {
     const project = state.liveProject || state.projects.find(p => p.id === state.projectId) || state.projects[0];
     const producer = ['owner', 'producer'].includes(state.user.role);
     const reviewer = state.user.role !== 'viewer';
     if (state.page === 'Explainers') return explainerWorkspace(producer);
+    if (state.page === 'Dashboard') return dashboard();
+    if (state.page === 'Presenter Studio') return presenterWorkspace(producer);
+    if (state.page === 'Anime Creation') return anime.view(producer);
     const projectSelect = state.projects.length
         ? `<label>Project <select class="field" id="project-picker">${state.projects.map(p =>
             `<option value="${esc(p.id)}" ${p.id === project?.id ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}</select></label>`
@@ -341,7 +614,7 @@ function liveBody() {
         const current = (state.jobs || []).filter(job => ['queued', 'running'].includes(job.state));
         return heading('Workspace', 'Studio overview', '', refresh)
             + loadNote + card('Projects', active || '<p>No projects yet.</p>')
-            + card('Active jobs', current.length ? current.map(j => `<p>${esc(j.project_id)} · ${esc(j.state)}</p>`).join('') : '<p>No active jobs.</p>')
+            + card('Active jobs', current.length ? current.map(j => `<strong>${esc(j.project_id)}</strong>${jobStatus(j)}`).join('') : '<p>No active jobs.</p>')
             + card('GPU lanes', state.gpus?.lanes.length
                 ? state.gpus.lanes.map(lane => `<p>${esc(lane.name)} · ${esc(lane.state)}</p>`).join('')
                 : '<p>No GPU lanes configured.</p>');
@@ -354,9 +627,11 @@ function liveBody() {
                 `<option ${providers[name].name === value ? 'selected' : ''} value="${value}">${value}</option>`).join('')}</select></label>`;
         return heading('Workspace', 'Settings', '', refresh) + projectSelect + loadNote
             + card('Providers', providers ? `<form id="provider-settings">
-                ${choices('tts', ['kokoro', 'espeak', 'recorded', 'qwen3tts'])}
+                ${choices('tts', ['kokoro', 'espeak', 'recorded', 'qwen3tts', 'voxcpm'])}
+                <label>Cloned voice profile <select class="field" name="tts_voice" ${owner ? '' : 'disabled'}><option value="">Choose a profile</option>${(state.presenterProfiles || []).filter(p => p.kind === 'voice').map(p => `<option value="${esc(p.id)}" ${providers.tts.voice === p.id ? 'selected' : ''}>${esc(p.name)} · version ${esc(p.version)}</option>`).join('')}</select></label>
                 ${choices('align', ['none', 'proportional', 'whisperx'])}
-                ${owner ? '<button class="btn primary">Save providers</button>' : ''}</form>` : '<p>Choose a project.</p>');
+                ${owner ? '<button class="btn primary">Save providers</button>' : ''}</form>` : '<p>Choose a project.</p>')
+            + (producer ? modelCard() : '');
     }
     if (state.page === 'Ideas' && producer) {
         const actions = state.ideas.map(item => `<div class="project-row"><strong class="grow">${esc(item.title)}</strong>
@@ -388,11 +663,13 @@ function liveBody() {
         const jobs = (state.jobs || []).map(job => {
             const actions = producer ? (['queued', 'running'].includes(job.state)
                 ? button('Cancel', 'live-cancel:' + job.id)
-                : ['failed', 'cancelled', 'interrupted'].includes(job.state)
+                : ['failed', 'cancelled', 'interrupted', 'quarantined'].includes(job.state)
                     ? button('Retry', 'live-retry:' + job.id) : '') : '';
+            // A long film has hundreds of scene steps, so only unfinished business is listed one by one.
+            const nodes = job.eta?.steps.length ? [] : (job.nodes || []).filter(n => n.state !== 'completed');
             return `<div class="project-row"><div class="grow"><strong>${esc(job.project_id)} · ${esc(job.kind)}</strong>
-                <p>${esc(job.state)} · ${esc(job.id.slice(0, 8))}</p>${job.error ? `<p>${esc(job.error)}</p>` : ''}
-                ${(job.nodes || []).map(n => `<p>${esc(n.node)} · ${esc(n.state)}</p>`).join('')}</div>${actions}</div>`;
+                <p class="subtle">${esc(job.id.slice(0, 8))}</p>${jobStatus(job)}
+                ${nodes.map(n => `<p>${esc(n.node)} · ${esc(n.state)}</p>`).join('')}</div>${actions}</div>`;
         }).join('');
         return heading('Production', 'Queue', '', refresh) + loadNote + card('Jobs', jobs || '<p>No jobs yet.</p>')
             + card('GPU lanes', state.gpus?.lanes.length
@@ -441,6 +718,8 @@ function liveBody() {
 }
 
 async function refreshLive(pageName) {
+    if (pageName === 'Anime Creation') return anime.load();
+    if (['Explainers', 'Settings'].includes(pageName)) loadModels();
     try {
         state.liveError = '';
         const projectPages = ['Projects', 'Storyboard', 'Voice Lab', 'Preview', 'Review', 'Publish', 'Facts', 'Settings'];
@@ -450,7 +729,7 @@ async function refreshLive(pageName) {
             state.filmStoryboard = null;
             state.filmBundles = [];
             state.filmBundle = null;
-            state.filmStatus = null;
+            state.filmStatus = state.filmJob ? await api('/api/jobs/' + encodeURIComponent(state.filmJob)) : null;
             if (selected) {
                 const route = '/api/projects/' + encodeURIComponent(selected.id);
                 const [story, bundles, jobs] = await Promise.all([
@@ -460,7 +739,7 @@ async function refreshLive(pageName) {
                 state.filmStoryRevision = story.revision;
                 state.filmBundles = bundles.filter(item => item.files.video);
                 state.filmBundle = state.filmBundles.find(item => item.id === state.filmBundleId) || state.filmBundles[0];
-                state.filmStatus = jobs.find(item => item.id === state.filmJob) ||
+                state.filmStatus = state.filmStatus ||
                     jobs.find(item => item.project_id === selected.id);
             }
         } else if (projectPages.includes(pageName)) {
@@ -473,6 +752,7 @@ async function refreshLive(pageName) {
             }
             if (project && pageName === 'Settings') {
                 state.liveProviders = await api(`/api/projects/${encodeURIComponent(project.id)}/providers`);
+                try { state.presenterProfiles = (await api('/api/presenter-studio/profiles')).profiles; } catch { state.presenterProfiles = []; }
             }
             if (project && ['Storyboard', 'Voice Lab'].includes(pageName)) {
                 const story = await api(`/api/projects/${encodeURIComponent(project.id)}/storyboard?raw=true`);
@@ -492,9 +772,15 @@ async function refreshLive(pageName) {
             [state.projects, state.jobs, state.gpus] = await Promise.all([api('/api/projects'), api('/api/jobs'), api('/api/gpus')]);
         } else if (pageName === 'Queue') {
             const [jobs, gpus] = await Promise.all([api('/api/jobs'), api('/api/gpus')]);
-            state.jobs = await Promise.all(jobs.map(j => ['queued', 'running', 'failed'].includes(j.state)
+            state.jobs = await Promise.all(jobs.map(j => ['queued', 'running', 'failed', 'quarantined'].includes(j.state)
                 ? api('/api/jobs/' + encodeURIComponent(j.id)) : Promise.resolve(j)));
             state.gpus = gpus;
+        } else if (pageName === 'Presenter Studio') {
+            state.presenterProfiles = (await api('/api/presenter-studio/profiles')).profiles;
+            state.presenterRenders = (await api('/api/presenter-studio/renders')).renders;
+            await presenter.refresh(state.presenterProfiles, state.presenterRenders);
+        } else if (pageName === 'Dashboard') {
+            state.dashboard = await api('/api/dashboard');
         } else if (pageName === 'Ideas') {
             state.ideas = (await api('/api/ideas')).map(i => ({...i, tag: ''}));
         }
@@ -537,6 +823,7 @@ app.addEventListener('change', event => {
         state.filmBundleId = null;
         state.filmEditOpen = false;
         state.filmEditScene = null;
+        state.filmProposal = null;
         refreshLive('Explainers');
         return;
     }
@@ -725,4 +1012,103 @@ app.addEventListener('submit', async event => {
         toast(error.message);
     }
 });
-setInterval(() => { if (state.user && state.page === 'Queue') refreshLive('Queue'); }, 4000);
+let checkingFilm = false;
+setInterval(async () => {
+    if (!state.user) return;
+    if (state.page === 'Queue') { await refreshLive('Queue'); return; }
+    const id = state.filmJob || state.filmStatus?.id;
+    if (checkingFilm || state.page !== 'Explainers' || !id || !['queued','running'].includes(state.filmStatus?.state)) return;
+    checkingFilm = true;
+    try {
+        const job = await api('/api/jobs/' + encodeURIComponent(id));
+        if (state.page !== 'Explainers' || id !== (state.filmJob || state.filmStatus?.id)) return;
+        // The time left updates in place; the page redraws only on a new state and never under a form in use.
+        const status = document.querySelector('#film-status');
+        if (status) status.innerHTML = jobStatus(job);
+        if (job.state !== state.filmStatus?.state
+                && !document.activeElement?.closest('#film-revise, #film-edit, #film-create, #film-apply, #llm-card')) {
+            await refreshLive('Explainers');
+        }
+    } catch (error) { toast(error.message); }
+    finally { checkingFilm = false; }
+}, 4000);
+
+app.addEventListener('submit', async event => {
+    if (event.target.id !== 'presenter-consent') return;
+    event.preventDefault();
+    const data = new FormData(event.target);
+    try {
+        await api('/api/presenter-studio/profiles/' + encodeURIComponent(data.get('profile')) + '/consent', {method: 'POST', body: {subject: data.get('subject'), statement: data.get('statement'), audio: data.get('audio') || null}});
+        await refreshLive('Presenter Studio');
+        toast('Consent recorded for this version');
+    } catch (error) { toast(error.message); }
+});
+
+app.addEventListener('submit', async event => {
+    if (event.target.id !== 'presenter-batch') return;
+    event.preventDefault();
+    const button = event.target.querySelector('button');
+    button.disabled = true;
+    try {
+        const response = await api('/api/presenter-studio/batch', {method: 'POST', body: Object.fromEntries(new FormData(event.target))});
+        toast(response.videos.length + ' videos queued. Open Queue to follow progress.');
+        event.target.reset();
+    } catch (error) { toast(error.message); }
+    finally { button.disabled = false; }
+});
+
+app.addEventListener('submit', async event => {
+    const form = event.target;
+    if (form.id !== 'presenter-document' && form.id !== 'presenter-document-video') return;
+    event.preventDefault();
+    const submit = form.querySelector('button'); submit.disabled = true;
+    try {
+        if (form.id === 'presenter-document') {
+            const data = new FormData(form), file = data.get('document');
+            if (file.size > 10000000) throw new Error('Choose a document smaller than 10 MB');
+            const encoded = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result).split(',')[1]);
+                reader.onerror = () => reject(new Error('Could not read the document'));
+                reader.readAsDataURL(file);
+            });
+            const result = await api('/api/presenter-studio/document-script', {method:'POST', body:{name:file.name, data:encoded, instruction:data.get('instruction')}});
+            const editor = document.querySelector('#presenter-document-video');
+            editor.elements.idea.value = result.title; editor.elements.script.value = result.script; editor.hidden = false;
+            toast('Script drafted. Review it before queuing.');
+        } else {
+            const data = new FormData(form);
+            await api('/api/explainers/local', {method:'POST', body:{idea:data.get('idea'), script:data.get('script'), audio:'voice', voice:'am_michael', render_now:true}});
+            toast('Explainer queued. Open Queue to follow progress.');
+        }
+    } catch (error) { toast(error.message); }
+    finally { submit.disabled = false; }
+});
+
+app.addEventListener('submit', async event => {
+    if (event.target.id !== 'presenter-compose') return;
+    event.preventDefault();
+    const submit = event.target.querySelector('button'); submit.disabled = true;
+    try {
+        const result = await api('/api/presenter-studio/compositions', {method:'POST', body:Object.fromEntries(new FormData(event.target))});
+        state.compositionJob = {id: result.job_id, state: result.state}; render();
+        toast('Composition queued. The worker will render the video.');
+    } catch (error) { toast(error.message); submit.disabled = false; }
+});
+let checkingComposition = false;
+setInterval(async () => {
+    const job = state.compositionJob;
+    if (checkingComposition || state.page !== 'Presenter Studio' || presenter.section() !== 'editor' || !job || !['queued','running'].includes(job.state)) return;
+    checkingComposition = true;
+    try { state.compositionJob = await api('/api/jobs/' + encodeURIComponent(job.id)); if (state.page === 'Presenter Studio' && presenter.section() === 'editor') render(); }
+    catch (error) { toast(error.message); }
+    finally { checkingComposition = false; }
+}, 5000);
+
+app.addEventListener('click', event => {
+    if (event.target.id !== 'presenter-open-script') return;
+    const form = event.target.form;
+    if (!form.reportValidity()) return;
+    try { presenter.loadScript(form.elements.idea.value, form.elements.script.value); }
+    catch (error) { toast(error.message); }
+});

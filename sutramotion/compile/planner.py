@@ -11,7 +11,7 @@ from sutramotion.models.plan import Issue
 from sutramotion.models.project import Project
 from sutramotion.models.storyboard import Scene, Storyboard
 from sutramotion.models.lexicon import Lexicon
-from .lint import COMPARISON, NUMBER_WORD_ALLOW, NUMBER_WORDS, PARAM_REF, PLACEHOLDER, RAW_NUMBER, TENSE_FOR_KIND
+from .lint import COMPARISON, NAME_WITH_DIGITS, NUMBER_WORD_ALLOW, NUMBER_WORDS, PARAM_REF, PLACEHOLDER, RAW_NUMBER, TENSE_FOR_KIND
 from .privacy import load_denylist, scan
 
 
@@ -270,17 +270,18 @@ def compile_plan(project: Project, storyboard: Storyboard, factset: FactSet, lex
             if not supplied_script and ("{{" in residual or "}}" in residual): report("E_PLACEHOLDER", "error", seg_where, "malformed fact placeholder")
             raw = PLACEHOLDER.sub(" ", segment.text)
             for token in lexicon.literal_tokens: raw = re.sub(re.escape(token), " ", raw, flags=re.I)
+            if project.motion_style: raw = NAME_WITH_DIGITS.sub(" ", raw)  # explainers talk about named models
             if not (exact or supplied_script) and RAW_NUMBER.search(raw): report("E_RAW_NUMBER", "error", seg_where, "numbers must come from facts or configured literal_tokens")
             stripped = raw.lower()
             for allowed in NUMBER_WORD_ALLOW: stripped = re.sub(allowed, " ", stripped)
             number_words = [word for word in re.findall(r"[a-z]+", stripped) if word in NUMBER_WORDS]
-            if not (exact or supplied_script) and number_words: report("E_NUMBER_WORD", "error", seg_where, "number words must come from fact references")
+            if not (exact or supplied_script) and number_words: report("E_NUMBER_WORD", "error", seg_where, "number words must come from fact references; reword without " + ", ".join(sorted(set(number_words))))
             if not (exact or supplied_script) and COMPARISON.search(segment.text):
                 claim = facts.get(segment.claim_fact or "")
                 if claim is None or claim.kind != "measured" or claim.status != "approved" or claim.visibility != "public":
                     report("E_COMPARISON", "error", seg_where, "comparison language needs an approved public measured claim_fact")
             spoken = _lexicon(spoken, lexicon)
-            if not (exact or supplied_script) and re.search(r"\d", spoken): report("E_SPOKEN_DIGIT", "error", seg_where, "spoken text contains a digit after lexicon expansion")
+            if not (exact or supplied_script) and re.search(r"\d", NAME_WITH_DIGITS.sub(" ", spoken) if project.motion_style else spoken): report("E_SPOKEN_DIGIT", "error", seg_where, "spoken text contains a digit after lexicon expansion")
             for surface in (segment.text, display):
                 hits = scan(surface, root=project_dir.parent.parent, denylist=deny_cache,
                             allow_percentages=supplied_script)

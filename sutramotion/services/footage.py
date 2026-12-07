@@ -58,24 +58,26 @@ def prepare_video(data: bytes, folder: Path, name: str, *, audio: bool = False) 
     return video
 
 
-def transcribe(root: Path, folder: Path) -> dict[int, Clip]:
-    interpreter = env_python(root / ".venv-align")
+def transcribe(root: Path, folder: Path, *, audio_path: Path | None = None,
+               language: str = "en", minimum: int = 2) -> dict[int, Clip]:
+    interpreter = Path(os.environ.get("SUTRAMOTION_WHISPER_PYTHON", env_python(root / ".venv-align")))
     checkpoint = Path(os.environ.get("SUTRAMOTION_MODEL_ROOT", MODELS)) / "faster-whisper-small"
     if not interpreter.is_file() or not (checkpoint / "model.bin").is_file():
         raise RuntimeError("The local faster-whisper environment or speech model is missing")
     path = folder / "transcript.json"
+    audio_path = audio_path or folder / "presenter.wav"
     result = run_process([str(interpreter), "-m", "sutramotion.services.whisper_transcribe",
-                          str(checkpoint), str(folder / "presenter.wav"), str(path)],
+                          str(checkpoint), str(audio_path), str(path), language],
                          cwd=root, env={**os.environ, "HF_HUB_OFFLINE": "1", "OMP_NUM_THREADS": "3"},
                          timeout=180)
     if result.returncode:
         raise RuntimeError("The local Whisper model could not transcribe the recording")
     transcript = read_transcript(path)
-    total_frames = sf.info(folder / "presenter.wav").frames // SAMPLES_PER_FRAME
+    total_frames = sf.info(audio_path).frames // SAMPLES_PER_FRAME
     bounded = [clip.model_copy(update={"end": min(clip.end, total_frames)}) for clip in transcript.values()
                if min(clip.end, total_frames) - clip.start >= 8]
-    if len(bounded) < 2:
-        raise ValueError("Use a recording with at least two distinct spoken beats")
+    if len(bounded) < minimum:
+        raise ValueError("No usable speech found" if minimum == 1 else "Use a recording with at least two distinct spoken beats")
     path.write_text(json.dumps([clip.model_dump() for clip in bounded], ensure_ascii=False), encoding="utf-8")
     return {clip.id: clip for clip in bounded}
 

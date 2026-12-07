@@ -103,15 +103,19 @@ def test_local_drafter_validates_and_keeps_production_script(tmp_path, monkeypat
 
     class FakeEndpoint:
         def open(self, request, *, timeout):
+            if request.full_url.endswith("/api/health"):
+                return BytesIO(b'{"service":"dual-gpu-studio","network":{"bind_host":"127.0.0.1"}}')
             body = json.loads(request.data)
             requests.append(body)
             assert body["response_format"]["type"] == "json_schema"
             content = "incorrect draft" if len(requests) == 1 else storyboard.model_dump_json(by_alias=True)
             return BytesIO(json.dumps({"choices": [{"message": {"content": content}}]}).encode())
 
-    monkeypatch.setenv("SUTRAMOTION_LLM_URL", "http://127.0.0.1:8091/v1")
+    monkeypatch.setenv("SUTRAMOTION_DUAL_GPU_URL", "http://127.0.0.1:8090/v1")
     monkeypatch.setenv("SUTRAMOTION_LLM_MODEL", "fake-local-model")
-    monkeypatch.setattr(drafting, "build_opener", lambda *_: FakeEndpoint())
+    from sutramotion.gpu import gateway
+
+    monkeypatch.setattr(gateway, "build_opener", lambda *_: FakeEndpoint())
     result = drafting.draft_storyboard(project, "An example topic", scenes=2, seconds=20)
     assert result["status"] == "drafted" and len(requests) == 2
     assert (project / "storyboard.draft.yaml").is_file()
@@ -135,6 +139,7 @@ def test_accepted_take_cannot_silently_change(tmp_path, monkeypatch):
 
 def test_video_encoder_uses_the_calibrated_pci_slot(tmp_path, monkeypatch):
     import subprocess
+    from types import SimpleNamespace
     import sutramotion.gpu.video_encode as video
 
     uuid = "GPU-aaaaaaaaaaaaaaaa"
@@ -157,6 +162,7 @@ def test_video_encoder_uses_the_calibrated_pci_slot(tmp_path, monkeypatch):
         roles = {"video_reel": object()}
 
     monkeypatch.setattr(video, "load_config", lambda *_: Enabled())
+    monkeypatch.setattr(video, "sys", SimpleNamespace(platform="linux"))
     monkeypatch.setattr(video, "scheduler", lambda *_: Engine())
     monkeypatch.setattr(video, "_binary", lambda _: "/usr/bin/ffmpeg")
     assert video.encode_video(

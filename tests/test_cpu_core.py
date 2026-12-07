@@ -3,6 +3,7 @@ from __future__ import annotations
 import tempfile
 import threading
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from sutramotion.engine.cache import Cache
@@ -66,7 +67,7 @@ class QueueTests(unittest.TestCase):
             queue = JobQueue(Path(tmp) / "jobs.db")
             job_id = queue.enqueue("fixture_demo", ["youtube"])
             self.assertEqual(queue.claim()["id"], job_id)
-            with queue.connect() as db:
+            with closing(queue.connect()) as db:
                 db.execute("INSERT INTO job_nodes(job_id,node,state) VALUES(?,?,'done')", (job_id, "audio"))
                 db.execute("INSERT INTO job_nodes(job_id,node,state) VALUES(?,?,'running')", (job_id, "visual"))
             self.assertEqual(queue.recover_interrupted(), 1)

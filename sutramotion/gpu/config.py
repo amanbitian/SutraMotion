@@ -8,7 +8,7 @@ from sutramotion.models.base import Strict
 
 DeviceUUID = r"^GPU-[0-9A-Fa-f]{16}$"
 VISIBILITY = {"ROCR_VISIBLE_DEVICES", "HIP_VISIBLE_DEVICES", "CUDA_VISIBLE_DEVICES", "GPU_DEVICE_ORDINAL"}
-Role = Literal["tts", "align", "broll", "drafter", "critic", "video_youtube", "video_reel"]
+Role = Literal["tts", "align", "lipsync", "voice_training", "broll", "drafter", "critic", "video_youtube", "video_reel"]
 CPU_FALLBACK_ROLES = {"tts", "align", "video_youtube", "video_reel"}
 
 
@@ -16,6 +16,7 @@ class Card(Strict):
     uuid: str = Field(pattern=DeviceUUID)
     name_hint: str
     vram_gb_hint: int = Field(gt=0)
+    windows_pci_bus: str | None = Field(default=None, pattern=r"^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$")
 
     @property
     def identifier(self) -> str:

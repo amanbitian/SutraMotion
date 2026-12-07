@@ -11,13 +11,15 @@ def main() -> None:
     from faster_whisper import WhisperModel
     from scipy.signal import resample_poly
 
-    checkpoint, audio, output = map(Path, sys.argv[1:])
+    checkpoint, audio, output = map(Path, sys.argv[1:4])
+    language = sys.argv[4] if len(sys.argv) > 4 else "en"
     model = WhisperModel(str(checkpoint), device="cpu", compute_type="int8", cpu_threads=3, local_files_only=True)
     signal, rate = sf.read(audio, dtype="float32")
     if rate != 48000 or signal.ndim != 1:
         raise ValueError("Expected mono 48 kHz footage audio")
     speech = resample_poly(signal, up=1, down=3)
-    segments, _ = model.transcribe(speech, language="en", beam_size=3, vad_filter=True, word_timestamps=True)
+    segments, _ = model.transcribe(speech, language=None if language == "auto" else language,
+                                   beam_size=3, vad_filter=True, word_timestamps=True)
     clips = []
     def finish(words: list[dict]) -> None:
         if words:

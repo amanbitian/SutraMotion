@@ -11,10 +11,10 @@ import soundfile as sf
 
 from sutramotion.engine.cache import Cache
 from sutramotion.engine.hashing import file_sha256, stable_hash
-from sutramotion.media.wav import assemble_scene, normalize
+from sutramotion.media.wav import assemble_scene, lead_seconds, normalize
 from sutramotion.models.cuemap import Words
 from sutramotion.nodes.timing import make_cuemap
-from sutramotion.providers.align.proportional import align_proportional
+from sutramotion.providers.align.proportional import align_proportional, fit_words
 from sutramotion.providers.tts import espeak, kokoro
 from sutramotion.providers.tts.recorded import load_recording
 from sutramotion.services.takes import accepted_take, all_takes
@@ -90,13 +90,17 @@ def synthesize_segment(project: Path, scene_id: str, segment: dict, provider: di
                     try:
                         espeak.synthesize(text, raw_wav)
                     except (RuntimeError, subprocess.TimeoutExpired):
-                        raise RuntimeError("Kokoro and espeak-ng could not generate draft narration") from exc
+                        raise RuntimeError(f"Kokoro and espeak-ng could not generate draft narration. {str(exc)[-300:]}") from exc
                     name = "espeak"
                     warnings.append("Kokoro failed; used espeak-ng for draft narration")
             elif name == "espeak":
                 espeak.synthesize(text, raw_wav, provider.get("voice") or "en-us")
             elif name == "qwen3tts":
                 from sutramotion.providers.tts.qwen import synthesize
+
+                synthesize(project, text, raw_wav, provider)
+            elif name == "voxcpm":
+                from sutramotion.providers.tts.voxcpm import synthesize
 
                 synthesize(project, text, raw_wav, provider)
             else:
@@ -111,6 +115,13 @@ def synthesize_segment(project: Path, scene_id: str, segment: dict, provider: di
     if not len(samples) or not samples.any():
         raise ValueError(f"narration is silent for {scene_id}/{segment['id']}")
     sf.write(output, samples, 48000, subtype="FLOAT")
+    spoken = output.with_suffix(".raw.words.json")
+    if spoken.is_file():
+        cut = lead_seconds(raw)
+        output.with_suffix(".words.json").write_text(json.dumps(
+            [[word, max(0, start - cut), max(0, end - cut)] for word, start, end in
+             json.loads(spoken.read_text(encoding="utf-8"))]), encoding="utf-8")
+        spoken.unlink()
     return name, [*warnings, *notes]
 
 
@@ -121,6 +132,7 @@ def create_scene_audio(scene: dict, project: dict, workdir: Path) -> tuple[Path,
     provider = project["providers"]["tts"]
     segments, texts, warnings, gaps = [], {}, [], []
     node_keys = {}
+    voice_times = {}  # segment id -> [word, start, end] in seconds, when the voice engine reports them
     cache = project.get("cache")
     clips = scene.get("source_clips", [])
     if clips:
@@ -163,7 +175,8 @@ def create_scene_audio(scene: dict, project: dict, workdir: Path) -> tuple[Path,
                         actual, notes = synthesize_segment(project_dir, scene["id"], segment, provider, output)
                         warnings.extend(notes)
                         if actual == provider["name"] and not notes:
-                            cache.commit("tts", audio_key, folder, ["clip.wav"], inputs=inputs)
+                            made = [name for name in ("clip.wav", "clip.words.json") if (folder / name).is_file()]
+                            cache.commit("tts", audio_key, folder, made, inputs=inputs)
                         else:
                             audio_key = None
                 if audio_key:
@@ -172,6 +185,8 @@ def create_scene_audio(scene: dict, project: dict, workdir: Path) -> tuple[Path,
                 _, notes = synthesize_segment(project_dir, scene["id"], segment, provider, output)
                 warnings.extend(notes)
         segments.append((segment_id, load_recording(output)))
+        if output.with_suffix(".words.json").is_file():
+            voice_times[segment_id] = json.loads(output.with_suffix(".words.json").read_text(encoding="utf-8"))
         gaps.append(segment.get("gap_frames", project["defaults"]["gap_frames"]))
     head, tail = scene["head_frames"], scene["tail_frames"]
     audio, meta = assemble_scene(segments, head, gaps, tail)
@@ -189,6 +204,12 @@ def create_scene_audio(scene: dict, project: dict, workdir: Path) -> tuple[Path,
 
         words = aligned_clip_words(clips, cuemap.segments)
         source = "faster-whisper" if words else "proportional"
+    elif voice_times:
+        # The voice engine knows exactly when it said each word; nothing needs to listen for it afterwards.
+        words = fit_words(texts, cuemap, {
+            item.id: [(item.start / 30 + start, item.start / 30 + end) for _, start, end in voice_times.get(item.id, [])]
+            for item in cuemap.segments})
+        source = "kokoro"
     elif align["name"] == "whisperx" and not project.get("silent"):
         try:
             spoken = {segment["id"]: segment["spoken_text"] for segment in scene["segments"]}

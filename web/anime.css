@@ -1,0 +1,264 @@
+.anime-workspace {
+    font-size: 13px;
+}
+
+.nav.mobile-nav {
+    display: none;
+}
+
+.anime-workspace [hidden] {
+    display: none;
+}
+
+.anime-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: 12px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--line);
+}
+
+.anime-tabs .btn[aria-pressed="true"] {
+    color: var(--text);
+    border-color: var(--gold);
+}
+
+.anime-layout {
+    display: grid;
+    grid-template-columns: minmax(260px, .9fr) minmax(0, 1.45fr);
+    align-items: start;
+    gap: 16px;
+}
+
+.anime-sidebar, .anime-form, .anime-form > fieldset, .anime-sources, #anime-sources {
+    display: grid;
+    gap: 14px;
+}
+
+.anime-form > fieldset {
+    margin: 0;
+    border: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.anime-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.anime-workspace label:not(.anime-check, .anime-cast label) {
+    display: grid;
+    gap: 6px;
+}
+
+.anime-workspace .field {
+    font-size: 13px;
+}
+
+.anime-workspace textarea {
+    min-height: 64px;
+    resize: vertical;
+}
+
+.anime-workspace input[type="color"] {
+    height: 38px;
+    padding: 4px 6px;
+}
+
+.anime-workspace .subtle, .anime-workspace small {
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.anime-workspace small {
+    display: block;
+    color: var(--muted);
+}
+
+.anime-form button {
+    justify-self: start;
+}
+
+.anime-profile-picker {
+    max-width: 400px;
+    margin-bottom: 20px;
+}
+
+.anime-evidence, .anime-cast {
+    margin: 0;
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 14px 14px;
+}
+
+.anime-evidence {
+    display: grid;
+    gap: 10px;
+}
+
+.anime-cast {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+}
+
+.anime-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+.anime-list {
+    display: grid;
+    gap: 6px;
+    max-height: 460px;
+    overflow: auto;
+    padding: 3px;
+}
+
+.anime-episode-item {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    text-align: left;
+    gap: 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    padding: 11px;
+    min-width: 0;
+}
+
+.anime-episode-item strong {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.anime-episode-item.selected {
+    border-color: var(--gold);
+}
+
+.anime-status {
+    flex: none;
+    text-transform: capitalize;
+    line-height: 1;
+}
+
+.anime-status:is([data-status="completed"], [data-status="pass"]) {
+    color: var(--green);
+    background: color-mix(in srgb, var(--green) 12%, transparent);
+}
+
+.anime-status:is([data-status="quarantined"], [data-status="failed"], [data-status="fail"]) {
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 12%, transparent);
+}
+
+.anime-error {
+    color: var(--red);
+    line-height: 1.5;
+}
+
+.anime-metrics, .anime-detail-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px 14px;
+    margin: 0 0 12px;
+}
+
+.anime-metrics {
+    text-transform: capitalize;
+    color: var(--muted);
+}
+
+.anime-metrics b {
+    color: var(--text);
+}
+
+.anime-video {
+    display: block;
+    width: 100%;
+    max-height: 480px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #14101c;
+}
+
+.anime-downloads a {
+    text-decoration: none;
+}
+
+.anime-stages, .anime-checks {
+    list-style: none;
+    padding: 0;
+    margin: 14px 0;
+}
+
+.anime-stages li, .anime-checks li {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    border-bottom: 1px solid var(--line);
+    padding: 8px 0;
+}
+
+.anime-details {
+    border-top: 1px solid var(--line);
+    padding: 10px 0;
+}
+
+.anime-details summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.anime-scenes p {
+    margin: 6px 0;
+}
+
+.anime-details li {
+    margin-bottom: 7px;
+}
+
+.anime-details a {
+    color: var(--blue);
+}
+
+#cinematic-manual, #cinematic-brief {
+    border: 0;
+    padding: 0;
+    margin: 0;
+}
+
+#cinematic-brief:not([hidden]) {
+    display: grid;
+    gap: 12px;
+}
+
+.cinematic-shot-list {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.cinematic-cast {
+    display: flex;
+    gap: 18px;
+}
+
+@media (max-width: 1000px) {
+    .anime-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 720px) {
+    .nav.mobile-nav { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .anime-fields { grid-template-columns: minmax(0, 1fr); }
+    body:has(.anime-workspace) .toast { bottom: 78px; }
+}

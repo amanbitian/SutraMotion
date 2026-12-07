@@ -41,6 +41,7 @@ from sutramotion.nodes.scene_audio import create_scene_audio
 from sutramotion.nodes.visual import audit_layout, draw_card, render_brand_clip, render_scene
 from sutramotion.nodes.visual_cues import resolve_visual_cues
 from sutramotion.providers.align.proportional import align_proportional
+from sutramotion.providers.tts.kokoro import narration_session
 from sutramotion.services.bundles import register
 from sutramotion.services.projects import rooted_project
 
@@ -61,7 +62,7 @@ def _timelines(ordered: list[str], audio: dict) -> tuple[list[Caption], list[dic
         cuemap = CueMap.model_validate(meta["cuemap"])
         texts = meta["text_by_segment"]
         alignment = meta.get("words", ()) or align_proportional(texts, cuemap)
-        blocks = (captions_from_words(alignment) if meta.get("alignment_source") in {"whisperx", "faster-whisper"}
+        blocks = (captions_from_words(alignment) if meta.get("alignment_source") in {"kokoro", "whisperx", "faster-whisper"}
                   else make_captions(texts, meta["cuemap"]["segments"]))
         captions.extend(
             Caption(block.start + offset, block.end + offset, block.text)
@@ -215,14 +216,21 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
         path.name: file_sha256(path) for path in rig.iterdir()
         if path.is_file() and path.suffix in {".png", ".yaml"}
     }) if rig_info else None
+    three_source, three_devices = None, []
+    if project.explainer_renderer == "threejs":
+        from sutramotion.nodes import three_film
+
+        three_source = three_film.fingerprint()
+
     def render_picture(scene_id):
         scene = scene_data[scene_id]
+        native = three_source is not None and scene["template"] == "Explainer"
         text = " ".join(segment["display_text"] for segment in scene["segments"])
         path = work / f"{scene_id}.mp4"
         cuemap = CueMap.model_validate(audio[scene_id][1]["cuemap"])
         scene_frames = cuemap.total_frames
         avatar_data = None
-        if rig_info and scene["avatar_mode"] != "off":
+        if rig_info and scene["avatar_mode"] != "off" and not native:
             avatar_data = amplitude_visemes(audio[scene_id][0], cuemap)
         scene_photo, scene_photo_hash = photo_path, photo_hash if scene["params"].get("photo") else None
         if project.motion_style:
@@ -237,12 +245,19 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
                 f"{name}_video": str(project_dir / "media" / f"{name}.mp4") for name in footage
             }}
         notes = (audit_layout(scene, text, scene_config, draft, logo, avatar_data is not None)
-                 if project.motion_style and scene["template"] in {"Explainer", "FootageExplainer"} else [])
+                 if project.motion_style and not native
+                 and scene["template"] in {"Explainer", "FootageExplainer"} else [])
         picture = {name: value for name, value in scene.items() if name != "chapter"}
+        item_marks = (three_film.spoken_marks(scene, cuemap, audio[scene_id][1].get("words") or
+                                              align_proportional(audio[scene_id][1]["text_by_segment"], cuemap))
+                      if native else None)
         visual_key = stable_hash({"source": visual_source, "scene": picture, "format": config,
                                   "cuemap": cuemap.model_dump(mode="json"), "draft": draft, "visemes": avatar_data,
                                   "rig": rig_hash, "logo": logo_hash, "photo": scene_photo_hash, "footage": footage if scene.get("source_clips") else {},
-                                  "compositor": file_sha256(Path(__file__).parents[1] / "avatar/compositor.py")})
+                                  "compositor": file_sha256(Path(__file__).parents[1] / "avatar/compositor.py"),
+                                  **({"three": three_source, "device": project.video_device,
+                                      "marks": item_marks} if native else {})})
+        outputs = ["scene.mp4", "scene.png", *(["device.txt"] if native else [])]
         with cache.lock("visual", visual_key):
             cached = cache.valid("visual", visual_key)
             if not cached:
@@ -256,14 +271,22 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
                     target = band[1] - band[0] if band else min(400, config["height"] // 3)
                     scale = target / max(rig_info["canvas"])
                     render_avatar(rig, avatar_data, scene_id, scene["avatar_expression"], avatar, scale)
-                render_scene(scene, text, scene_config, scene_frames, rendered, draft,
-                             avatar=avatar, logo=logo, cuemap=cuemap)
-                cache.commit("visual", visual_key, folder, ["scene.mp4", "scene.png"])
+                if native:
+                    device = three_film.render(scene, scene_config, cuemap, rendered, draft,
+                                               device="cpu" if project.video_device == "cpu" else "auto",
+                                               item_marks=item_marks)
+                    (folder / "device.txt").write_text(device, encoding="utf-8")
+                else:
+                    render_scene(scene, text, scene_config, scene_frames, rendered, draft,
+                                 avatar=avatar, logo=logo, cuemap=cuemap)
+                cache.commit("visual", visual_key, folder, outputs)
             from shutil import copyfile
 
             entry = cache.entry("visual", visual_key)
             copyfile(entry / "scene.mp4", path)
             copyfile(entry / "scene.png", path.with_suffix(".png"))
+            if native:
+                three_devices.append((entry / "device.txt").read_text(encoding="utf-8"))
         return path, visual_key, notes, cached
 
     def frame_scene(scene_id):
@@ -365,7 +388,8 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
         "config_hash": stable_hash({"project": project.model_dump(mode="json"), "format": config}),
         "git_commit": None, "tools": {"sutramotion": "0.4.0"}, "model_hashes": {},
         "gpu_uuids": [encoder_gpu] if encoder_gpu else [], "video_encoder": encoder,
-        "render_devices": {"motion_graphics": "cpu", "final_encode": "gpu" if encoder_gpu else "cpu"},
+        "render_devices": {"motion_graphics": "gpu" if three_devices and set(three_devices) == {"gpu"} else "cpu",
+                           "final_encode": "gpu" if encoder_gpu else "cpu"},
         "audio_remastered": audio_remastered,
         "visual_cache_hits": sum(picture[-1] for picture in pictures),
         "stage_seconds": {"scene_audio": round(audio_seconds, 2), "audio_mastering": round(mastering_seconds, 2),
@@ -491,12 +515,13 @@ def run_build(root: Path, project_id: str, formats: list[str] | None = None, *,
                     raise ValueError("scene audio must use 48 kHz")
                 return samples, meta, notes
 
-        if project.providers.align.name == "whisperx" and (os.cpu_count() or 1) >= 12 and len(scene_ids) > 1:
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                jobs = [pool.submit(copy_context().run, prepare_audio, scene_id) for scene_id in scene_ids]
-                audio_results = [job.result() for job in jobs]
-        else:
-            audio_results = [prepare_audio(scene_id) for scene_id in scene_ids]
+        with narration_session():
+            if project.providers.align.name == "whisperx" and (os.cpu_count() or 1) >= 12 and len(scene_ids) > 1:
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    jobs = [pool.submit(copy_context().run, prepare_audio, scene_id) for scene_id in scene_ids]
+                    audio_results = [job.result() for job in jobs]
+            else:
+                audio_results = [prepare_audio(scene_id) for scene_id in scene_ids]
         for scene_id, (samples, meta, notes) in zip(scene_ids, audio_results):
             audio[scene_id] = samples, meta
             warnings.extend(notes)

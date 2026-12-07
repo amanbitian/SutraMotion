@@ -19,7 +19,7 @@ from sutramotion.gpu.scheduler import exclusive
 from sutramotion.gpu.training import read_claim
 from sutramotion.jobs.cancellation import checkpoint
 from sutramotion.models.motion_style import STYLES
-from sutramotion.services.drafting import _NoRedirect
+from sutramotion.gpu.gateway import NoRedirect
 from sutramotion.services.explainers import _image
 from sutramotion.services.projects import rooted_project
 
@@ -76,7 +76,7 @@ def _make_image(prompt: str, root: Path) -> bytes:
     model = os.environ.get("SUTRAMOTION_COMFYUI_CHECKPOINT", DEFAULT_CHECKPOINT)
     if not re.fullmatch(r"[A-Za-z0-9_. -]+\.safetensors", model):
         raise ValueError("Use an installed ComfyUI checkpoint filename")
-    opener = build_opener(ProxyHandler({}), _NoRedirect())
+    opener = build_opener(ProxyHandler({}), NoRedirect())
 
     def request(route: str, payload: dict | None = None, limit: int = 2_000_000) -> bytes:
         data = None if payload is None else json.dumps(payload).encode()

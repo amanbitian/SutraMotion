@@ -14,4 +14,36 @@ CREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY, kind TEXT NOT NULL,
 CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY AUTOINCREMENT, actor_id INTEGER, verb TEXT NOT NULL, object TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS gpu_status(card_uuid TEXT PRIMARY KEY, state TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_jobs_queue ON jobs(state,priority DESC,created_at);
+CREATE INDEX IF NOT EXISTS ix_jobs_kind_project ON jobs(kind,project_id);
 CREATE INDEX IF NOT EXISTS ix_events_resume ON events(id);
+CREATE TABLE IF NOT EXISTS studio_profiles(kind TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL, document TEXT NOT NULL, author_id INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(kind,id,version));
+CREATE TABLE IF NOT EXISTS studio_episodes(id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES jobs(id), author_id INTEGER NOT NULL, request_key TEXT, request_hash TEXT NOT NULL, batch_position INTEGER NOT NULL, snapshot TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(author_id,request_key,batch_position));
+CREATE TABLE IF NOT EXISTS studio_checkpoints(episode_id TEXT NOT NULL REFERENCES studio_episodes(id), stage TEXT NOT NULL, document TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(episode_id,stage));
+CREATE TABLE IF NOT EXISTS studio_schedules(id TEXT PRIMARY KEY, author_id INTEGER NOT NULL, request TEXT NOT NULL, interval_minutes INTEGER NOT NULL, remaining INTEGER NOT NULL, next_at TEXT NOT NULL, last_episode TEXT REFERENCES studio_episodes(id), stopped INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS presenter_consents (
+    profile_id TEXT NOT NULL,
+    version_id TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    statement TEXT NOT NULL,
+    recorded_by INTEGER NOT NULL,
+    recorded_at TEXT NOT NULL,
+    PRIMARY KEY (profile_id, version_id)
+);
+CREATE TABLE IF NOT EXISTS presenter_assets (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL,
+    consent TEXT NOT NULL, owner_id INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS presenter_projects (
+    id TEXT NOT NULL, revision INTEGER NOT NULL, document TEXT NOT NULL,
+    owner_id INTEGER NOT NULL, created_at TEXT NOT NULL,
+    PRIMARY KEY(id, revision)
+);
+CREATE TABLE IF NOT EXISTS presenter_profile_versions (
+    id TEXT NOT NULL, version_id TEXT PRIMARY KEY, number INTEGER NOT NULL,
+    name TEXT NOT NULL, kind TEXT NOT NULL, media TEXT NOT NULL, settings TEXT NOT NULL,
+    created_at TEXT NOT NULL, UNIQUE(id, number)
+);
+CREATE TABLE IF NOT EXISTS presenter_consent_audio (
+    profile_id TEXT NOT NULL, version_id TEXT NOT NULL, asset TEXT NOT NULL,
+    PRIMARY KEY(profile_id,version_id)
+);

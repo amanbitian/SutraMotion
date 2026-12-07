@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse,FileResponse
 from sutramotion.api.auth import check_csrf,current_user,create_session,require_role,verify_password
 from sutramotion.services import ideas,projects,review,builds,takes,explainers
 from sutramotion.services.users import add_user
+from sutramotion.gpu import gateway
 
 router=APIRouter(prefix="/api")
 
@@ -67,7 +68,21 @@ def logout(response:Response,request:Request,user=Depends(check_csrf)):
 
 @router.get("/me")
 def me(user=Depends(current_user)):
-    return {"id":user["id"],"name":user["name"],"email":user["email"],"role":user["role"],"csrf_token":user["csrf_token"]}
+    return {"id":user["id"],"name":user["name"],"email":user["email"],"role":user["role"],"csrf_token":user["csrf_token"],"no_login":user.get("no_login",False)}
+
+class ModelChoice(BaseModel):
+    url:str=Field(default="",max_length=200)
+    model:str=Field(default="",max_length=200)
+
+@router.get("/llm")
+def llm_status(user=Depends(current_user)):
+    return gateway.status()
+
+@router.put("/llm")
+def choose_model(body:ModelChoice,user=Depends(require_role("producer")),csrf=Depends(check_csrf)):
+    try:gateway.save(body.url,body.model)
+    except ValueError as exc:raise HTTPException(422,str(exc)) from exc
+    return gateway.status()
 
 @router.get("/ideas")
 def list_ideas(user=Depends(current_user)):
@@ -147,6 +162,46 @@ def create_explainer(body: explainers.Brief, user=Depends(require_role("producer
         raise HTTPException(422, str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(503, str(exc)) from exc
+
+
+@router.post("/explainers/local", status_code=202)
+def queue_local_explainer(body: explainers.Brief, user=Depends(require_role("producer")), csrf=Depends(check_csrf)):
+    from sutramotion.jobs.queue import JobQueue
+
+    _, db, _ = context()
+    try:
+        return explainers.queue_local_film(JobQueue(db), body)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/explainers/{project_id}/scenes/{scene_id}/proposal")
+def propose_explainer_edit(project_id: str, scene_id: str, body: explainers.Revision,
+                           user=Depends(require_role("producer")), csrf=Depends(check_csrf)):
+    root, _, _ = context()
+    try:
+        return explainers.revise(root, project_id, scene_id, body, propose=True)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "Explainer not found") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
+@router.post("/explainers/{project_id}/scenes/{scene_id}/apply", status_code=202)
+def apply_explainer_edit(project_id: str, scene_id: str, body: explainers.ApprovedRevision,
+                         user=Depends(require_role("producer")), csrf=Depends(check_csrf)):
+    root, db, _ = context()
+    try:
+        result = explainers.apply_revision(root, project_id, scene_id, body)
+        scope = {"preview": True, "scene": scene_id if body.preview else None}
+        result["job_id"] = builds.enqueue(root, db, project_id, result["formats"], scope)
+        return result
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "Explainer not found") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/explainers/{project_id}/scenes/{scene_id}/revise", status_code=202)
@@ -299,17 +354,23 @@ def queue_build(project_id:str,body:BuildBody,user=Depends(require_role("produce
     except (ValueError,FileNotFoundError) as exc:raise HTTPException(422,str(exc))
     return {"job_id":job_id,"state":"queued"}
 
+@router.get("/dashboard")
+def dashboard_report(user=Depends(current_user)):
+    root,db_path,_=context();from sutramotion.jobs.queue import JobQueue;from sutramotion.services import dashboard
+    return dashboard.report(root,JobQueue(db_path))
+
 @router.get("/jobs")
 def list_jobs(user=Depends(current_user)):
-    _,db_path,_=context();from sutramotion.jobs.queue import JobQueue
-    return JobQueue(db_path).list()
+    root,db_path,_=context();from sutramotion.jobs.queue import JobQueue;from sutramotion.jobs import eta
+    queue=JobQueue(db_path);left=eta.estimates(root,queue);spent=gateway.tokens()
+    return [{**row,"eta":left.get(row["id"]),"tokens":spent.get(row["project_id"])} for row in queue.list()]
 
 @router.get("/jobs/{job_id}")
 def get_job(job_id:str,user=Depends(current_user)):
-    _,db_path,_=context();from sutramotion.jobs.queue import JobQueue
-    row=JobQueue(db_path).get(job_id)
+    root,db_path,_=context();from sutramotion.jobs.queue import JobQueue;from sutramotion.jobs import eta
+    queue=JobQueue(db_path);row=queue.get(job_id)
     if not row:raise HTTPException(404,"Job not found")
-    return row
+    return {**row,"eta":eta.estimates(root,queue).get(job_id),"tokens":gateway.tokens().get(row["project_id"])}
 
 @router.post("/jobs/{job_id}/cancel")
 def cancel_job(job_id:str,user=Depends(require_role("producer")),csrf=Depends(check_csrf)):
@@ -321,7 +382,23 @@ def cancel_job(job_id:str,user=Depends(require_role("producer")),csrf=Depends(ch
 def retry_job(job_id:str,user=Depends(require_role("producer")),csrf=Depends(check_csrf)):
     _,db_path,_=context();from sutramotion.jobs.queue import JobQueue
     queue=JobQueue(db_path);old=queue.get(job_id)
-    if not old or old["state"] not in {"failed","cancelled","interrupted"}:raise HTTPException(409,"Only stopped jobs can be retried")
+    if not old or old["state"] not in {"failed","cancelled","interrupted","quarantined"}:raise HTTPException(409,"Only stopped jobs can be retried")
+    if old["kind"] == "story_episode":
+        from sutramotion.services.story_studio.store import Conflict, Store
+
+        root, _, _ = context()
+        try:
+            item = Store(root, queue).retry(old["project_id"], expected_job=job_id)
+        except (Conflict, LookupError) as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return {"job_id": item["job_id"], "state": item["state"]}
+    if old["kind"] == "cinematic":
+        from sutramotion.services.cinematic.production import retry
+
+        try:
+            return retry(queue, old["project_id"], expected_job=job_id)
+        except (LookupError, ValueError) as exc:
+            raise HTTPException(409, str(exc)) from exc
     import json
     return {"job_id":queue.enqueue(old["project_id"],json.loads(old["formats"]),json.loads(old["payload"]),old["priority"],kind=old["kind"]),"state":"queued"}
 

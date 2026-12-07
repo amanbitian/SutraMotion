@@ -22,6 +22,11 @@ def assemble_scene(segments: list[tuple[str, np.ndarray]], head_frames: int, gap
         output[start:start+len(data)]=data
     return output,{"total_frames":total,"segments":timings,"samples":len(output)}
 
+def lead_seconds(samples: np.ndarray, *, silence_db: float=-45.0, margin_ms: int=40) -> float:
+    """How much silence normalize() cuts from the front, to shift word times by the same amount."""
+    active=np.flatnonzero(np.abs(np.asarray(samples,dtype=np.float32).reshape(-1))>=10**(silence_db/20))
+    return max(0,int(active[0])-round(48_000*margin_ms/1000))/48_000 if active.size else 0.0
+
 def normalize(samples: np.ndarray, *, silence_db: float=-45.0, margin_ms: int=40) -> tuple[np.ndarray,list[str]]:
     x=np.asarray(samples,dtype=np.float32).reshape(-1);warnings=[]
     if not x.size or not np.isfinite(x).all(): raise ValueError("audio is empty or contains non-finite samples")

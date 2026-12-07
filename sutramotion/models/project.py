@@ -61,6 +61,7 @@ class Project(Strict):
     motion_style: MotionStyle | None = None
     explainer_footage: bool = False
     explainer_script: bool = False
+    explainer_renderer: Literal["classic", "threejs"] = "classic"
     explainer_silent: bool = False
     explainer_audio: Literal["voice", "score", "cues", "score_and_cues"] = "voice"
     video_device: Literal["auto", "cpu"] = "auto"

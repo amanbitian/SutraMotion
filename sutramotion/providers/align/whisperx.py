@@ -42,29 +42,13 @@ def align_words(path: Path, cuemap: CueMap, spoken: dict[str, str], display: dic
             result = run_process(argv, cwd=ROOT, env=env, timeout=240)
         if result.returncode:
             raise RuntimeError("WhisperX could not align the known script")
-        aligned = {span["segment_id"]: span["words"] for span in json.loads(output.read_text())}
-        words = []
-        from sutramotion.providers.align.proportional import align_proportional
+        from sutramotion.providers.align.proportional import fit_words
 
-        fallback = align_proportional(display, cuemap)
-        for segment in cuemap.segments:
-            actual = aligned.get(segment.id, [])
-            expected = display[segment.id].split()
-            if len(actual) != len(expected) or any("start" not in item or "end" not in item for item in actual):
-                words.extend(word for word in fallback if word.segment_id == segment.id)
-                continue
-            start_limit = segment.start
-            end_limit = segment.start + segment.frames
-            if len(expected) > segment.frames:
-                words.extend(word for word in fallback if word.segment_id == segment.id)
-                continue
-            for index, (text, item) in enumerate(zip(expected, actual)):
-                last_end = end_limit - len(expected) + index + 1
-                start = max(start_limit, min(last_end - 1, round(item["start"] * 30)))
-                end = max(start + 1, min(last_end, round(item["end"] * 30)))
-                start_limit = end
-                words.append(Word(text=text, segment_id=segment.id, start=start, end=end))
-        return words
+        return fit_words(display, cuemap, {
+            span["segment_id"]: [(item["start"], item["end"]) for item in span["words"]]
+            for span in json.loads(output.read_text())
+            if all("start" in item and "end" in item for item in span["words"])
+        })
     finally:
         request.unlink(missing_ok=True)
         output.unlink(missing_ok=True)

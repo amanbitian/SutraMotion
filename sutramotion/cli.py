@@ -15,18 +15,24 @@ app.add_typer(gpu, name="gpu"); app.add_typer(idea, name="idea"); app.add_typer(
 
 
 @app.command()
-def serve(host: str = "127.0.0.1", port: int = 8420, lan: bool = False) -> None:
-    """Serve the local SutraMotion API and studio UI."""
+def serve(host: str = "127.0.0.1", port: int = 8420, lan: bool = False, login: bool = False) -> None:
+    """Serve the studio. On this computer it needs no sign-in; --login and --lan ask for one."""
+    import os
     from contextlib import closing
-    from sutramotion.engine.runtime import env_python
-from sutramotion.api.app import connect
+    from sutramotion.api.app import connect
+    from sutramotion.api.auth import NO_LOGIN_ENV, NO_PASSWORD
     if lan:
         with closing(connect()) as db:
-            if db.execute("SELECT COUNT(*) FROM users WHERE role='owner'").fetchone()[0] < 1:
+            if db.execute("SELECT COUNT(*) FROM users WHERE role='owner' AND password_hash!=?", (NO_PASSWORD,)).fetchone()[0] < 1:
                 raise typer.BadParameter("LAN mode requires an owner account")
         host="0.0.0.0"
     elif host not in {"127.0.0.1","localhost","::1"}:
         raise typer.BadParameter("non-local binding requires --lan and an owner account")
+    if lan or login:
+        os.environ.pop(NO_LOGIN_ENV, None)
+    else:
+        os.environ[NO_LOGIN_ENV] = "1"
+        print("Sign-in is off for this computer. Use --login to turn it on.")
     uvicorn.run("sutramotion.api.app:app", host=host, port=port)
 
 
@@ -34,6 +40,7 @@ from sutramotion.api.app import connect
 def doctor() -> None:
     """Report core setup without probing GPUs or starting model workers."""
     import importlib.util, shutil, sqlite3, sys
+    from sutramotion.engine.runtime import env_python
     from sutramotion.providers.tts.espeak import executable
     from sutramotion.providers.tts.kokoro import MODEL, ROOT
 
@@ -115,16 +122,68 @@ def build(project: str, format: str = typer.Option("all", "--format"), scene: st
 def worker() -> None:
     """Process local builds and narration jobs."""
     from threading import Event, Thread
+    from time import monotonic
     from sutramotion.api.app import DB,ROOT
     from sutramotion.gpu.config import load_config
     from sutramotion.gpu.service import monitor
     from sutramotion.jobs.queue import JobQueue
     from sutramotion.jobs.worker import run_loop
     from sutramotion.services.builds import run_build
+    from sutramotion.services.story_studio.store import Store
     queue=JobQueue(DB)
+    stories = Store(ROOT, queue)
+    next_schedule_check = 0.0
+
+    def schedule_due():
+        nonlocal next_schedule_check
+        current = monotonic()
+        if current >= next_schedule_check:
+            next_schedule_check = current + 10
+            try:
+                stories.schedule_due()
+            except (OSError, ValueError) as exc:
+                typer.echo(f"Story Studio schedule check failed: {exc}", err=True)
+
     def handle(job):
         import json
         payload=json.loads(job["payload"])
+        if job["kind"] == "presenter_train":
+            from sutramotion.services.presenter_training import train
+
+            train(ROOT, queue, job, payload)
+            return
+        if job["kind"] == "presenter_film":
+            from sutramotion.services.presenter_editor import render_film
+
+            render_film(ROOT, queue, job, payload)
+            return
+        if job["kind"] == "presenter_generate":
+            from sutramotion.services.presenter_generation import run
+
+            run(ROOT, queue, job, payload)
+            return
+        if job["kind"] == "presenter_composition":
+            from sutramotion.services.presenter_composition import render
+            from sutramotion.jobs.worker import stage
+
+            with stage(queue, job["id"], "Compose presenter video"):
+                render(ROOT, job["id"], payload)
+            return
+        if job["kind"] == "story_episode":
+            from sutramotion.services.story_studio.pipeline import run_episode
+
+            run_episode(ROOT, queue, job)
+            return
+        if job["kind"] == "cinematic":
+            from sutramotion.services.cinematic.production import run_production
+
+            run_production(ROOT, queue, job)
+            return
+        if job["kind"] == "explainer_create":
+            from sutramotion.services.explainers import run_local_film
+
+            run_local_film(ROOT, queue, job)
+            return
         if job["kind"] == "retake":
             from sutramotion.services.projects import rooted_project
             from sutramotion.services.takes import retake
@@ -147,13 +206,15 @@ def worker() -> None:
         run_build(ROOT,job["project_id"],json.loads(job["formats"]),db_path=DB,
                   progress=partial(queue.node_state, job["id"]),**scope)
     stop = Event()
-    gpu_enabled = load_config(ROOT).enabled
+    import sys
+
+    gpu_enabled = sys.platform == "linux" and load_config(ROOT).enabled
     gpu_monitor = Thread(target=monitor, args=(ROOT, DB, stop), daemon=True) if gpu_enabled else None
     if gpu_monitor:
         gpu_monitor.start()
     print("Starting worker with GPU scheduling." if gpu_enabled else "Starting CPU-only worker.")
     try:
-        run_loop(queue,handle)
+        run_loop(queue,handle,tick=schedule_due)
     except KeyboardInterrupt:
         print("Worker stopped.")
     finally:

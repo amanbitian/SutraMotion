@@ -1,0 +1,8 @@
+{
+  "name": "sutramotion-three-film",
+  "private": true,
+  "description": "Headless browser driver for the local Three.js explainer renderer",
+  "dependencies": {
+    "playwright-core": "1.62.1"
+  }
+}
