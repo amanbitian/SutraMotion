@@ -8,11 +8,11 @@ from pathlib import Path
 from sutramotion.media.ffmpeg import run_ffmpeg
 
 
-def measure(path: Path, lufs: float = -14, peak: float = -1) -> dict[str, float]:
+def measure(path: Path, lufs: float = -14, peak: float = -1, *, timeout: float | None = None) -> dict[str, float]:
     result = run_ffmpeg([
         "-nostats", "-i", str(path), "-vn", "-af",
         f"loudnorm=I={lufs}:TP={peak}:LRA=11:print_format=json", "-f", "null", "-",
-    ])
+    ], timeout=timeout)
     match = re.search(r'\{\s*"input_i".*?\}', result.stderr, re.DOTALL)
     if match is None:
         raise RuntimeError("FFmpeg did not report loudness measurements")

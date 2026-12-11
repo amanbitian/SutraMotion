@@ -10,6 +10,7 @@ from sutramotion.api.routes.story_studio import router as story_studio_router
 from sutramotion.api.routes.presenter_profiles import router as presenter_profiles_router
 from sutramotion.api.routes.presenter_editor import router as presenter_editor_router
 from sutramotion.api.routes.motion import router as motion_router
+from sutramotion.api.routes.ai_editor import router as ai_editor_router
 
 ROOT=Path(__file__).resolve().parents[2]
 DB=ROOT/"data"/"sutramotion.db"
@@ -19,7 +20,7 @@ app=FastAPI(title="SutraMotion",version="0.4.0")
 async def check_for_new_pages(request,call_next):
     # Without this a browser may keep yesterday's scripts and styles after the studio is updated.
     response=await call_next(request)
-    if request.url.path=="/" or request.url.path.startswith("/web/"):response.headers["Cache-Control"]="no-cache"
+    if request.url.path in {"/", "/ai-editor"} or request.url.path.startswith("/web/"):response.headers["Cache-Control"]="no-cache"
     return response
 
 app.mount("/web",StaticFiles(directory=ROOT/"web"),name="web")
@@ -30,6 +31,7 @@ app.include_router(story_studio_router)
 app.include_router(presenter_profiles_router)
 app.include_router(presenter_editor_router)
 app.include_router(motion_router)
+app.include_router(ai_editor_router)
 
 def connect():
     import sqlite3
@@ -47,3 +49,8 @@ def health():
 
 @app.get("/")
 def home():return FileResponse(ROOT/"web/index.html")
+
+
+@app.get("/ai-editor")
+def ai_editor():
+    return FileResponse(ROOT / "web/ai-editor.html")

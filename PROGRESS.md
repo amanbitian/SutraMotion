@@ -73,3 +73,10 @@ Final checks for this pass: 26 automated tests passed, the JavaScript and Python
 - A paired application fixture verified overlapping format stages with temporary configuration. The live configuration remains in single-lane mode pending the sustained benchmark. Scene drawing, audio and filters still run on the CPU.
 - CK-GPU-03: sutramotion gpu calibrate → each configured UUID exposed exactly one intended PCI device and completed a 64 KiB GPU memory check.
 - Test suite: 27 passing, including format-specific VA-API command construction.
+
+## AI Video Editor, 2026-12-12
+
+- Added a routed local editor, resumable original imports, project-owned revisions, manual editing, CPU previews and draft exports, visual highlight proposals, and editable OTIO packaging. The real browser workflow produced a 1080×1920 H.264 output at 30 fps and played a rendered range preview.
+- Verified silent highlights, a timed-caption short with synthetic audio, multitrack composition, and migration of a copy of the existing database. Isolated an explainer export stall to 192 kb/s AAC with a mono PCM master in the Windows FFmpeg 9.1 build. Windows explainer export and peak recovery use 160 kb/s for mono masters. Windows claim publication also uses an exclusive rename in the destination directory.
+- Repository-wide verification finished with 170 passed and 2 optional skips. The final editor-focused run finished with 32 passed and 2 optional skips, including later rotated VFR and disguised playlist coverage.
+- Recorded the ten upstream sources and remaining gaps. Live provider, AMD, Kdenlive and optional model evidence is tracked separately. See [verification](docs/ai-editor/verification.md) and the [implementation ledger](docs/ai-editor/implementation-ledger.md).

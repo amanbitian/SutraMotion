@@ -396,12 +396,14 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
         (destination / "chapters.txt").write_text("".join(
             f"{stamp(chapter['start'])[:8]} {chapter['title']}\n" for chapter in chapter_list), encoding="utf-8")
     subtitle_args = ["-map_chapters", "2", "-c:s", "mov_text", "-metadata:s:s:0", "language=eng"] if chapter_list else []
+    # The Windows FFmpeg 9.1 build can stall at 192 kb/s on a mono PCM master.
+    bitrate = "160k" if os.name == "nt" and sf.info(master).channels == 1 else "192k"
     encoder, encoder_gpu, used_fallback = encode_video(
         root, fmt, work=work, filters=filters,
         inputs=[*inputs, *maps],
         prefer_gpu=project.video_device == "auto",
         output_args=[
-        "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-map_metadata",
+        "-c:a", "aac", "-b:a", bitrate, "-ar", "48000", "-map_metadata",
         "2" if chapter_list else "-1", *subtitle_args,
         "-metadata", f"title={export_title}", "-movflags", "+faststart", str(final),
         ],
@@ -430,7 +432,7 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
         repaired = work / "remastered.mp4"
         run_ffmpeg(["-i", str(final), "-i", str(remaster), "-map", "0:v:0", "-map", "1:a:0",
                     "-map", "0:s?", "-map_chapters", "0", "-c", "copy", "-c:a", "aac",
-                    "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(repaired)])
+                    "-b:a", bitrate, "-ar", "48000", "-movflags", "+faststart", str(repaired)])
         repaired.replace(final)
         readings = measure(final, lufs, peak)
 

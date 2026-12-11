@@ -1,5 +1,7 @@
 # SutraMotion — Verification Checklist (checklist.md)
 
+Verification for the separate AI Video Editor is tracked in [its implementation ledger](../docs/ai-editor/implementation-ledger.md) and [test and media evidence](../docs/ai-editor/verification.md).
+
 > Use this file to prove, feature by feature, that SutraMotion has been built as specified. Every item has an ID, the
 > requirement, where it is specified, and **how to verify it**. An item may be ticked only when its verification has
 > actually been run and passed in the current code.

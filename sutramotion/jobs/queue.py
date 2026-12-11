@@ -6,6 +6,9 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
+EDITOR_JOB_KINDS = frozenset({"editor_ingest", "editor_preview", "editor_render", "editor_analyze",
+                              "editor_plan", "editor_transcribe", "editor_interchange", "editor_beats"})
+
 
 class JobQueue:
     def __init__(self, db_path: Path) -> None:
@@ -18,7 +21,7 @@ class JobQueue:
     def enqueue(self, project_id: str, formats: list[str], payload: dict | None = None, priority: int = 0,
                 *, kind: str = "build", transaction: sqlite3.Connection | None = None) -> str:
         if kind not in {"build", "retake", "comfy_art", "story_episode", "cinematic", "explainer_create",
-                        "presenter_composition", "presenter_generate", "presenter_film", "presenter_train"}:
+                        "presenter_composition", "presenter_generate", "presenter_film", "presenter_train"} | EDITOR_JOB_KINDS:
             raise ValueError("unsupported job kind")
         if transaction is None:
             with closing(self.connect()) as db, db:
@@ -128,5 +131,7 @@ class JobQueue:
             return [(job, [dict(node) for node in db.execute("SELECT * FROM job_nodes WHERE job_id=?", (job["id"],))])
                     for job in jobs]
 
-    def list(self, limit: int = 100) -> list[dict]:
-        with closing(self.connect()) as db:return [dict(row) for row in db.execute("SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?",(limit,))]
+    def list(self, limit: int = 100, *, include_editor: bool = True) -> list[dict]:
+        predicate = "" if include_editor else "WHERE kind NOT GLOB 'editor_*'"
+        with closing(self.connect()) as db:
+            return [dict(row) for row in db.execute(f"SELECT * FROM jobs {predicate} ORDER BY created_at DESC LIMIT ?", (limit,))]

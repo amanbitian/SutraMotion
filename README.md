@@ -17,6 +17,10 @@ Open the studio at http://127.0.0.1:8420. Run `.venv/bin/sutramotion worker` in 
 
 Local Studio opens without sign-in or consent forms. Changes to those workflows require the workspace owner's explicit approval.
 
+## AI Video Editor
+
+Open **AI Video Editor** to import local video, audio and stills, assemble a multitrack cut, add captions, review previews and export a draft MP4. Silent and FPV footage can use motion-based highlight proposals. The existing local worker processes editor jobs alongside production jobs. See [setup](docs/ai-editor/setup.md), [editing and export](docs/ai-editor/usage.md) and [verification](docs/ai-editor/verification.md).
+
 ## Animated explainers
 
 In **Explainers**, enter a topic or editing direction, choose a style and formats, and create a draft. SutraMotion writes the storyboard with a local model, times the motion to narration, and queues a video. Preview the draft in the studio. To change a section, choose its scene and describe the edit. A scene preview renders just that section. A full rebuild reuses cached visuals and narration for unchanged scenes.

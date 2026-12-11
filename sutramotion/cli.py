@@ -5,6 +5,8 @@ import uvicorn
 from rich import print
 from pathlib import Path
 
+from sutramotion.services.ai_editor.cli import editor
+
 app = typer.Typer(name="sutramotion", no_args_is_help=True, help="SutraMotion production studio")
 gpu = typer.Typer(help="GPU assignments, calibration, training claims, and benchmarks")
 idea = typer.Typer(help="Manage production ideas")
@@ -12,6 +14,7 @@ user = typer.Typer(help="Manage local studio accounts")
 voice = typer.Typer(help="Voice tools")
 avatar = typer.Typer(help="Presenter rig utilities")
 app.add_typer(gpu, name="gpu"); app.add_typer(idea, name="idea"); app.add_typer(user, name="user"); app.add_typer(voice, name="voice"); app.add_typer(avatar, name="avatar")
+app.add_typer(editor, name="editor")
 
 
 @app.command()
@@ -126,7 +129,7 @@ def worker() -> None:
     from sutramotion.api.app import DB,ROOT
     from sutramotion.gpu.config import load_config
     from sutramotion.gpu.service import monitor
-    from sutramotion.jobs.queue import JobQueue
+    from sutramotion.jobs.queue import EDITOR_JOB_KINDS, JobQueue
     from sutramotion.jobs.worker import run_loop
     from sutramotion.services.builds import run_build
     from sutramotion.services.story_studio.store import Store
@@ -152,6 +155,11 @@ def worker() -> None:
 
     def handle(job):
         import json
+        if job["kind"] in EDITOR_JOB_KINDS:
+            from sutramotion.services.ai_editor.jobs import handle as handle_editor
+
+            handle_editor(ROOT, queue, job)
+            return
         payload=json.loads(job["payload"])
         if job["kind"] == "presenter_train":
             from sutramotion.services.presenter_training import train

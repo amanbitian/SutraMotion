@@ -1,0 +1,255 @@
+{
+  "schema_version": 1,
+  "audit_date": "2026-12-12",
+  "notes": "Version is the reviewed reference unless a row reports an observed runtime. URLs and source records are not installation instructions. Existing and optional package licenses remain specific to the actual distribution.",
+  "dependencies": [
+    {
+      "name": "FFmpeg",
+      "version": "9.1 Gyan full build observed",
+      "source_url": "https://ffmpeg.org/legal.html",
+      "license": "LGPL-or-GPL per build",
+      "verification": "existing-runtime",
+      "limitations": "Gyan full build carries components with individual terms. Use the actual binary build configuration and licenses for redistribution."
+    },
+    {
+      "name": "ffmpeg-skill",
+      "version": "4.40.16",
+      "source_url": "https://github.com/kajisho5/ffmpeg-skill/blob/b94e605d6ed5deb0d89113c92dad1248013f6793/LICENSE",
+      "license": "MIT",
+      "verification": "source-inspected",
+      "limitations": "No bundled scripts or runtime use."
+    },
+    {
+      "name": "HyperFrames",
+      "version": "v0.10.35",
+      "source_url": "https://github.com/heygen-com/hyperframes/blob/main/LICENSE",
+      "license": "Apache-2.0",
+      "verification": "source-inspected",
+      "limitations": "Review vendored renderer, catalogs, assets and media-package terms before enabling."
+    },
+    {
+      "name": "Node.js",
+      "version": null,
+      "source_url": "https://github.com/nodejs/node/blob/main/LICENSE",
+      "license": "MIT and bundled notices",
+      "verification": "existing-runtime",
+      "limitations": "Existing motion engine; separate Windows and Linux runtime installations."
+    },
+    {
+      "name": "Chromium",
+      "version": null,
+      "source_url": "https://chromium.googlesource.com/chromium/src/+/refs/heads/main/LICENSE",
+      "license": "BSD-3-Clause and third-party notices",
+      "verification": "existing-runtime",
+      "limitations": "Deployed browser and distribution determine obligations."
+    },
+    {
+      "name": "Three.js",
+      "version": "r180",
+      "source_url": "https://github.com/mrdoob/three.js/blob/r180/LICENSE",
+      "license": "MIT",
+      "verification": "vendored",
+      "limitations": "Local notice at sutramotion/nodes/three_film/vendor/LICENSE. Keep code and skill examples on the installed revision."
+    },
+    {
+      "name": "Rapier 2D deterministic compatibility",
+      "version": "0.21.0",
+      "source_url": "https://github.com/dimforge/rapier.js/blob/master/LICENSE",
+      "license": "Apache-2.0",
+      "verification": "existing-runtime",
+      "limitations": "Existing physics simulation dependency; keep lockfile and notices."
+    },
+    {
+      "name": "Pillow",
+      "version": "Configured in pyproject.toml",
+      "source_url": "https://github.com/python-pillow/Pillow",
+      "license": "MIT-CMU",
+      "verification": "existing-runtime",
+      "limitations": "Actual wheel and bundled libraries determine additional notices."
+    },
+    {
+      "name": "NumPy",
+      "version": "Configured in pyproject.toml",
+      "source_url": "https://github.com/numpy/numpy",
+      "license": "BSD-3-Clause",
+      "verification": "existing-runtime",
+      "limitations": "Actual wheel determines bundled library notices."
+    },
+    {
+      "name": "OpenCV",
+      "version": null,
+      "source_url": "https://github.com/opencv/opencv/blob/4.x/LICENSE",
+      "license": "Apache-2.0",
+      "verification": "optional",
+      "limitations": "OpenCV 4.5.0 onward uses Apache-2.0. Video backends and binary wheels may carry extra terms. Independent CPU sample analysis is available."
+    },
+    {
+      "name": "OpenAI Whisper",
+      "version": "v20250625",
+      "source_url": "https://github.com/openai/whisper/blob/v20250625/LICENSE",
+      "license": "MIT",
+      "verification": "reference",
+      "limitations": "Original code and weights. Check conversion or repackaging terms separately."
+    },
+    {
+      "name": "faster-whisper",
+      "version": null,
+      "source_url": "https://github.com/SYSTRAN/faster-whisper/blob/master/LICENSE",
+      "license": "MIT",
+      "verification": "existing-optional",
+      "limitations": "CTranslate2 binary and selected model package require their own provenance."
+    },
+    {
+      "name": "WhisperX",
+      "version": null,
+      "source_url": "https://github.com/m-bain/whisperX/blob/main/LICENSE",
+      "license": "BSD-2-Clause",
+      "verification": "existing-optional",
+      "limitations": "Alignment and diarization models have independent licenses and access gates."
+    },
+    {
+      "name": "whisper.cpp",
+      "version": "v1.8.4",
+      "source_url": "https://github.com/ggml-org/whisper.cpp/blob/v1.8.4/LICENSE",
+      "license": "MIT",
+      "verification": "source-inspected",
+      "limitations": "Explicit owner-selected executable and model. Model file and binary license are separate, including Vulkan/HIP dependencies."
+    },
+    {
+      "name": "yt-dlp",
+      "version": "2026.12.06",
+      "source_url": "https://github.com/yt-dlp/yt-dlp/blob/2026.12.06/THIRD_PARTY_LICENSES.txt",
+      "license": "Unlicense source, distribution-specific bundled licenses",
+      "verification": "source-inspected",
+      "limitations": "Self-contained GPLv3+ variants and ZIP/source notice sets differ. No authorized download fixture or egress-isolated runtime test."
+    },
+    {
+      "name": "Remotion",
+      "version": "v4.0.549",
+      "source_url": "https://www.remotion.dev/docs/license",
+      "license": "Remotion License",
+      "verification": "source-inspected",
+      "limitations": "Eligibility depends on organization and usage. Consult the terms applicable to exact version and workload before enabling."
+    },
+    {
+      "name": "Claude Shorts font assets",
+      "version": "v1.0.0",
+      "source_url": "https://github.com/AgriciDaniel/claude-shorts/blob/a369fad9d84287edbb8fa3ab515f268e770f683b/README.md",
+      "license": "SIL-OFL-1.1",
+      "verification": "reference",
+      "limitations": "Applies to the bundled font files. No font distribution added from upstream."
+    },
+    {
+      "name": "MLT",
+      "version": "v7.42.0",
+      "source_url": "https://github.com/mltframework/mlt/tree/v7.42.0",
+      "license": "LGPL-2.1-or-later core; mixed module licenses",
+      "verification": "source-inspected",
+      "limitations": "Review port and module list of the specific instance, particularly GPL filters."
+    },
+    {
+      "name": "OpenTimelineIO",
+      "version": "0.18.0",
+      "source_url": "https://pypi.org/project/OpenTimelineIO/0.18.0/",
+      "license": "Apache-2.0",
+      "verification": "source-inspected",
+      "limitations": "Interchange adapters are packaged separately from core in 0.18. Native JSON schema compatibility, parser and editor round trips are independent tests."
+    },
+    {
+      "name": "Kdenlive",
+      "version": "26.08 documentation",
+      "source_url": "https://github.com/KDE/kdenlive",
+      "license": "GPL-2.0-or-later or GPL-3.0-or-later by component",
+      "verification": "source-inspected",
+      "limitations": "External editor. Supplied source files and configured plugins need compatible rights."
+    },
+    {
+      "name": "Kdenlive OTIO adapter",
+      "version": null,
+      "source_url": "https://github.com/KDE/kdenlive-opentimelineio",
+      "license": "See source license for provisioned revision",
+      "verification": "reference",
+      "limitations": "Separate from OTIO core and editor. Technical and license review require exact provisioned package."
+    },
+    {
+      "name": "Gyroflow",
+      "version": "v1.6.3",
+      "source_url": "https://github.com/gyroflow/gyroflow/tree/v1.6.3",
+      "license": "GPL-3.0-or-later",
+      "verification": "source-inspected",
+      "limitations": "Source inspection only. CLI capabilities depend on input and actual frontend. Native telemetry parsing is independent."
+    },
+    {
+      "name": "Blackbox Explorer",
+      "version": "2025.12.1",
+      "source_url": "https://github.com/betaflight/blackbox-log-viewer/tree/2025.12.1",
+      "license": "GPL-3.0",
+      "verification": "source-inspected",
+      "limitations": "No bundled viewer. Original logs can contain sensitive location and flight details."
+    },
+    {
+      "name": "Qwen-Agent",
+      "version": null,
+      "source_url": "https://github.com/QwenLM/Qwen-Agent",
+      "license": "Apache-2.0",
+      "verification": "reference",
+      "limitations": "Use existing gateway for the studio. Optional native runtime avoids this agent framework."
+    },
+    {
+      "name": "Qwen-MM-Plugins",
+      "version": null,
+      "source_url": "https://github.com/QwenLM/qwen-mm-plugins",
+      "license": "Check reviewed adapter revision",
+      "verification": "reference",
+      "limitations": "No implicit installation or external transfer. Provider and model permissions require separate review."
+    },
+    {
+      "name": "MotionClone",
+      "version": "8b3d937f005a90c2950c2ec96332fa5c34190c70",
+      "source_url": "https://github.com/LPengYang/MotionClone/tree/8b3d937f005a90c2950c2ec96332fa5c34190c70",
+      "license": null,
+      "verification": "blocked-environment",
+      "limitations": "Root license not found. The pinned environment references CUDA 11.8 and specific model families. Runtime and rights confirmation remain pending."
+    },
+    {
+      "name": "Stable Diffusion 1.5",
+      "version": "model family",
+      "source_url": "https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5",
+      "license": "CreativeML Open RAIL-M",
+      "verification": "source-inspected",
+      "limitations": "Weights impose use restrictions. Select exact revision and digest before inference."
+    },
+    {
+      "name": "AnimateDiff code",
+      "version": null,
+      "source_url": "https://github.com/guoyww/AnimateDiff",
+      "license": "Apache-2.0 as shown in source",
+      "verification": "reference",
+      "limitations": "Keep distinct from checkpoints and any model-specific or weights notices."
+    },
+    {
+      "name": "AnimateDiff v3 motion module and SD1.5 adapter",
+      "version": "v3_sd15_mm.ckpt and v3_adapter_sd_v15.ckpt",
+      "source_url": "https://huggingface.co/guoyww/animatediff",
+      "license": "Apache-2.0 on collection card; artifact/dependency terms require confirmation",
+      "verification": "source-inspected",
+      "limitations": "Checkpoint digests and permissions were not validated. Unsafe checkpoint deserialization should be ruled out before enabling."
+    },
+    {
+      "name": "SparseCtrl RGB and scribble",
+      "version": "v3_sd15_sparsectrl_rgb.ckpt and v3_sd15_sparsectrl_scribble.ckpt",
+      "source_url": "https://huggingface.co/guoyww/animatediff",
+      "license": "Apache-2.0 on collection card; artifact/dependency terms require confirmation",
+      "verification": "source-inspected",
+      "limitations": "Check actual artifact, digest and SD1.5 dependency terms before deployment."
+    },
+    {
+      "name": "Realistic Vision",
+      "version": "5.1",
+      "source_url": "https://civitai.com/models/4201/realistic-vision-v60-b1",
+      "license": "Artifact-specific terms pending",
+      "verification": "reference",
+      "limitations": "MotionClone README suggests this community model. Excluded from installs and verification until author or model-card requirements are known."
+    }
+  ]
+}

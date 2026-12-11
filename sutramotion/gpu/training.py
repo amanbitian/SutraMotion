@@ -92,8 +92,12 @@ def write_claim(config: GpuConfig, uuids: list[str], pid: int, note: str = "") -
         json.dump({"pid": pid, "uuids": sorted(identifiers), "owner": "sutramotion-training",
                    "started_at": datetime.now(UTC).isoformat(), "note": note}, stream)
     try:
-        # A hard link publishes the complete file and fails if already claimed.
-        os.link(temporary, target)
+        # Publish the complete file with exclusive destination creation on both platforms.
+        # Windows rename refuses to overwrite, including where the volume disallows hard links.
+        if os.name == "nt":
+            os.rename(temporary, target)
+        else:
+            os.link(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
     return Claim(identifiers, pid)

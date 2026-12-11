@@ -57,3 +57,34 @@ CREATE TABLE IF NOT EXISTS motion_schedules (
     last_job TEXT, stopped INTEGER NOT NULL DEFAULT 0,
     FOREIGN KEY(channel_id,channel_version) REFERENCES motion_channels(id,version)
 );
+
+CREATE TABLE IF NOT EXISTS editor_projects (
+    id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL,
+    revision INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS editor_revisions (
+    project_id TEXT NOT NULL REFERENCES editor_projects(id), revision INTEGER NOT NULL,
+    timeline TEXT NOT NULL, label TEXT NOT NULL, author_id INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL, restored_from INTEGER, PRIMARY KEY(project_id, revision)
+);
+CREATE TABLE IF NOT EXISTS editor_uploads (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES editor_projects(id),
+    name TEXT NOT NULL, extension TEXT NOT NULL, bytes INTEGER NOT NULL, received INTEGER NOT NULL DEFAULT 0,
+    license TEXT NOT NULL, created_at TEXT NOT NULL, job_id TEXT REFERENCES jobs(id)
+);
+CREATE TABLE IF NOT EXISTS editor_assets (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES editor_projects(id),
+    name TEXT NOT NULL, extension TEXT NOT NULL, bytes INTEGER NOT NULL, sha256 TEXT NOT NULL,
+    license TEXT NOT NULL, metadata TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(project_id, sha256)
+);
+CREATE TABLE IF NOT EXISTS editor_job_results (
+    job_id TEXT PRIMARY KEY REFERENCES jobs(id), document TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS editor_review_notes (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL, revision INTEGER NOT NULL, time_ms INTEGER NOT NULL,
+    body TEXT NOT NULL, author_id INTEGER NOT NULL REFERENCES users(id), created_at TEXT NOT NULL, resolved_at TEXT,
+    FOREIGN KEY(project_id, revision) REFERENCES editor_revisions(project_id, revision)
+);
+CREATE INDEX IF NOT EXISTS ix_editor_projects_owner ON editor_projects(owner_id, updated_at);
+CREATE INDEX IF NOT EXISTS ix_editor_uploads_project ON editor_uploads(project_id);
+CREATE INDEX IF NOT EXISTS ix_editor_review_revision ON editor_review_notes(project_id, revision, time_ms);

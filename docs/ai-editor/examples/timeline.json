@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "profile": {"width": 1080, "height": 1920, "fps": 30},
+  "tracks": [
+    {
+      "id": "video",
+      "name": "Main video",
+      "kind": "video",
+      "clips": [
+        {"id": "intro", "asset_id": "REPLACE_WITH_ASSET_ID", "start_ms": 0, "source_in_ms": 500, "source_out_ms": 3500, "fit": "cover"}
+      ]
+    },
+    {
+      "id": "titles",
+      "name": "Captions",
+      "kind": "caption",
+      "cues": [{"id": "caption-1", "start_ms": 250, "end_ms": 1800, "text": "A three-second local edit"}]
+    }
+  ],
+  "markers": [{"id": "opening", "time_ms": 0, "label": "Opening"}]
+}

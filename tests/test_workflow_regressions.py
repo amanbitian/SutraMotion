@@ -72,6 +72,8 @@ def test_dual_gpu_claims_isolation_and_fallback(tmp_path):
         with scheduler.lease("tts") as busy:
             assert busy.uuid is None and busy.reason == "busy"
     write_claim(cfg, [first], os.getpid())
+    with pytest.raises(FileExistsError):
+        write_claim(cfg, [second], os.getpid())
     with scheduler.lease("tts") as claimed, scheduler.lease("drafter") as free:
         assert claimed.uuid is None and claimed.reason == "claimed_training"
         assert free.uuid == second

@@ -1,0 +1,166 @@
+"""Canonical editor revision and its deterministic time mapping."""
+from __future__ import annotations
+
+from fractions import Fraction
+from itertools import pairwise
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+MAX_TIME_MS = 4 * 60 * 60 * 1000
+ID = Annotated[str, StringConstraints(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
+Clock = Annotated[int, Field(strict=True, ge=0, le=MAX_TIME_MS)]
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+
+class Profile(Strict):
+    width: int = Field(default=1920, strict=True, ge=160, le=3840, multiple_of=2)
+    height: int = Field(default=1080, strict=True, ge=160, le=3840, multiple_of=2)
+    fps: Literal[24, 25, 30, 50, 60] = 30
+
+    @model_validator(mode="after")
+    def pixel_budget(self):
+        if self.width * self.height > 3840 * 2160:
+            raise ValueError("Output exceeds the 4K pixel budget")
+        return self
+
+
+class Crop(Strict):
+    x: float = Field(ge=0, lt=1)
+    y: float = Field(ge=0, lt=1)
+    width: float = Field(ge=.05, le=1)
+    height: float = Field(ge=.05, le=1)
+
+    @model_validator(mode="after")
+    def bounds(self):
+        if self.x + self.width > 1.000000001 or self.y + self.height > 1.000000001:
+            raise ValueError("Crop must fit within the source frame")
+        return self
+
+
+class Clip(Strict):
+    id: ID
+    asset_id: ID
+    start_ms: Clock
+    source_in_ms: Clock = 0
+    source_out_ms: Clock
+    speed: float = Field(default=1, ge=.25, le=4)
+    gain: float = Field(default=1, ge=0, le=4)
+    fit: Literal["contain", "cover"] = "contain"
+    opacity: float = Field(default=1, ge=0, le=1)
+    crop: Crop | None = None
+    audio_stream: int = Field(default=0, strict=True, ge=0, le=15)
+
+    @property
+    def duration_ms(self) -> int:
+        return round(Fraction(self.source_out_ms - self.source_in_ms) / Fraction(str(self.speed)))
+
+    @property
+    def end_ms(self) -> int:
+        return self.start_ms + self.duration_ms
+
+    @model_validator(mode="after")
+    def bounds(self):
+        if self.source_out_ms <= self.source_in_ms or self.duration_ms < 1 or self.end_ms > MAX_TIME_MS:
+            raise ValueError("Clip must have a positive duration and stay within the timeline limit")
+        return self
+
+
+class Cue(Strict):
+    id: ID
+    start_ms: Clock
+    end_ms: Clock
+    text: str = Field(min_length=1, max_length=240)
+
+    @model_validator(mode="after")
+    def bounds(self):
+        if self.start_ms >= self.end_ms or not self.text.strip():
+            raise ValueError("Caption must have text and a positive duration")
+        return self
+
+
+class Marker(Strict):
+    id: ID
+    time_ms: Clock
+    label: str = Field(min_length=1, max_length=100)
+
+
+class Track(Strict):
+    id: ID
+    name: str = Field(min_length=1, max_length=80)
+    kind: Literal["video", "audio", "caption"]
+    muted: bool = False
+    solo: bool = False
+    locked: bool = False
+    clips: list[Clip] = Field(default_factory=list, max_length=96)
+    cues: list[Cue] = Field(default_factory=list, max_length=300)
+
+    @model_validator(mode="after")
+    def composition(self):
+        if (self.clips and self.kind == "caption") or (self.cues and self.kind != "caption"):
+            raise ValueError("Caption tracks accept cues and media tracks accept clips")
+        for spans in (self.clips, self.cues):
+            spans.sort(key=lambda item: (item.start_ms, item.id))
+            if any(first.end_ms > second.start_ms for first, second in pairwise(spans)):
+                raise ValueError("Items on the same track cannot overlap")
+        return self
+
+
+class Timeline(Strict):
+    schema_version: Literal[1] = 1
+    profile: Profile = Field(default_factory=Profile)
+    tracks: list[Track] = Field(default_factory=lambda: [
+        Track(id="video", name="Video", kind="video"),
+        Track(id="audio", name="Audio", kind="audio"),
+        Track(id="captions", name="Captions", kind="caption"),
+    ], max_length=16)
+    markers: list[Marker] = Field(default_factory=list, max_length=200)
+
+    @property
+    def duration_ms(self) -> int:
+        return max((clip.end_ms for track in self.tracks for clip in track.clips), default=0)
+
+    def active_tracks(self) -> list[Track]:
+        solo_kinds = {track.kind for track in self.tracks if track.solo and not track.muted}
+        return [track for track in self.tracks if not track.muted and (track.kind not in solo_kinds or track.solo)]
+
+    @model_validator(mode="after")
+    def composition(self):
+        clips = [clip for track in self.tracks for clip in track.clips]
+        cues = [cue for track in self.tracks for cue in track.cues]
+        identifiers = [item.id for item in [*self.tracks, *self.markers, *clips, *cues]]
+        if len(set(identifiers)) != len(identifiers):
+            raise ValueError("Timeline item IDs must be unique")
+        if len(clips) > 96 or len(cues) > 300:
+            raise ValueError("Timeline supports up to 96 clips and 300 caption cues")
+        if any(cue.end_ms > self.duration_ms for cue in cues):
+            raise ValueError("Caption must end within the edited media duration")
+        active = sorted((cue for track in self.active_tracks() for cue in track.cues), key=lambda cue: cue.start_ms)
+        if any(left.end_ms > right.start_ms for left, right in pairwise(active)):
+            raise ValueError("Active caption tracks cannot show overlapping cues")
+        self.markers.sort(key=lambda marker: (marker.time_ms, marker.id))
+        return self
+
+    def check_assets(self, assets: dict[str, dict]) -> None:
+        for track in self.tracks:
+            for clip in track.clips:
+                asset = assets.get(clip.asset_id)
+                if asset is None:
+                    raise ValueError(f"Unknown asset on clip {clip.id}")
+                kind = asset["kind"]
+                if track.kind == "video" and kind not in {"video", "image"}:
+                    raise ValueError("Video tracks require video or image assets")
+                if track.kind == "audio" and not asset["has_audio"]:
+                    raise ValueError("Audio tracks require an asset with audio")
+                if kind == "image":
+                    if clip.source_out_ms > 60 * 60 * 1000:
+                        raise ValueError("Still image clip exceeds one hour")
+                elif clip.source_out_ms > asset["duration_ms"]:
+                    raise ValueError(f"Clip {clip.id} extends past its source")
+                if clip.audio_stream >= max(1, asset["audio_streams"]):
+                    raise ValueError(f"Clip {clip.id} selects an unavailable audio stream")
+                if clip.end_ms * self.profile.fps // 1000 == clip.start_ms * self.profile.fps // 1000 and track.kind == "video":
+                    raise ValueError(f"Clip {clip.id} is shorter than one output frame")

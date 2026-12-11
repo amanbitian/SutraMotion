@@ -1,0 +1,25 @@
+# Editing and exporting
+
+1. Open **AI Video Editor** from the studio and create a project. Import local sources and enter a source rights note if you have one. The shared worker inspects the files before they appear in the media bin.
+2. Select media and add it to a track. Edit the in and out points, timeline start, gain, fit, crop and playback speed in the inspector. Add more video, audio or caption tracks as needed. Use the playhead, split action, track controls and markers to organize the edit. Saving creates a revision. History restores a copy of an earlier revision.
+3. For silent or FPV footage, choose a project video and run a visual analysis or rules highlight plan. Apply a highlight proposal to a blank timeline, then edit it manually. Select an editable clip and request a model plan when you want the local gateway to propose trims for that scope.
+4. If your recording has speech, use the transcript job with a configured local backend, then review actual cue timing before placing captions. Manual caption entry works without models. For a short, choose portrait or square in Settings and use Crop or Cover where needed.
+5. Render a preview near the playhead, compare it to the source, and inspect the result. Queue the final MP4 or an editable interchange package. Download completed artifacts from **Jobs & exports**. Changing the timeline after queuing a job creates a new revision. Earlier job results remain associated with their original revision.
+
+Use `sutramotion editor --help` for the same store and queue from the CLI. The following uses a local file and a project ID printed by `create`.
+
+```text
+sutramotion editor create "FPV selects"
+sutramotion editor import PROJECT ./local-flight.mp4 --license-note "Own recording"
+sutramotion editor show PROJECT
+sutramotion editor queue PROJECT plan 0 --asset ASSET --style freestyle --target-ms 15000
+sutramotion editor status PROJECT JOB
+sutramotion editor edit PROJECT timeline.json 0 --label "Reviewed highlights"
+sutramotion editor queue PROJECT preview 1 --start-ms 0 --end-ms 2000
+sutramotion editor queue PROJECT render 1
+sutramotion editor queue PROJECT interchange 1
+```
+
+Use `result.timeline` from the plan job as the `timeline.json` file, or start from the [example timeline](examples/timeline.json) and replace its source ID. An interrupted CLI upload can resume using `--resume UPLOAD_ID` with the same original. `status`, `cancel`, `retry` and `restore` accept the IDs displayed by the editor.
+
+For OTIO, extract the package to a fresh directory, keep `media/` beside `timeline.otio`, and import through Kdenlive’s OTIO timeline command when available. Review the media inventory and effect portability notes in `sutramotion-manifest.json`. Use `sutramotion editor import-otio PROJECT timeline.otio media-map.json REVISION` to import back. The mapping JSON uses each relative OTIO media URL as a key and the corresponding existing local project asset ID as its value. Live Kdenlive import still needs verification on a host with Kdenlive installed.

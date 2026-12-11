@@ -61,8 +61,10 @@ def report(root: Path, queue: JobQueue) -> dict:
     bundles: dict[str, list[dict]] = {}
     episodes: dict[str, dict] = {}
     with closing(queue.connect()) as db:
-        for row in db.execute("SELECT * FROM jobs ORDER BY created_at"):
+        for row in db.execute("SELECT * FROM jobs WHERE kind NOT GLOB 'editor_*' ORDER BY created_at"):
             jobs.setdefault(row["project_id"], []).append(dict(row))
+        for row in db.execute("SELECT id FROM editor_projects"):
+            asked.pop(row["id"], None)
         for row in db.execute("SELECT * FROM job_nodes WHERE node=?", (PLAN,)):
             nodes[row["job_id"]] = dict(row)
         for row in db.execute("SELECT * FROM bundles ORDER BY created_at"):

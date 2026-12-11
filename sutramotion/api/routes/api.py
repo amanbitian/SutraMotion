@@ -363,25 +363,28 @@ def dashboard_report(user=Depends(current_user)):
 def list_jobs(user=Depends(current_user)):
     root,db_path,_=context();from sutramotion.jobs.queue import JobQueue;from sutramotion.jobs import eta
     queue=JobQueue(db_path);left=eta.estimates(root,queue);spent=gateway.tokens()
-    return [{**row,"eta":left.get(row["id"]),"tokens":spent.get(row["project_id"])} for row in queue.list()]
+    return [{**row,"eta":left.get(row["id"]),"tokens":spent.get(row["project_id"])} for row in queue.list(include_editor=False)]
 
 @router.get("/jobs/{job_id}")
 def get_job(job_id:str,user=Depends(current_user)):
     root,db_path,_=context();from sutramotion.jobs.queue import JobQueue;from sutramotion.jobs import eta
     queue=JobQueue(db_path);row=queue.get(job_id)
-    if not row:raise HTTPException(404,"Job not found")
+    if not row or row["kind"].startswith("editor_"):raise HTTPException(404,"Job not found")
     return {**row,"eta":eta.estimates(root,queue).get(job_id),"tokens":gateway.tokens().get(row["project_id"])}
 
 @router.post("/jobs/{job_id}/cancel")
 def cancel_job(job_id:str,user=Depends(require_role("producer")),csrf=Depends(check_csrf)):
     _,db_path,_=context();from sutramotion.jobs.queue import JobQueue
-    if not JobQueue(db_path).cancel(job_id):raise HTTPException(409,"Job is no longer cancellable")
+    queue=JobQueue(db_path);row=queue.get(job_id)
+    if row and row["kind"].startswith("editor_"):raise HTTPException(404,"Job not found")
+    if not queue.cancel(job_id):raise HTTPException(409,"Job is no longer cancellable")
     return {"state":"cancelled"}
 
 @router.post("/jobs/{job_id}/retry")
 def retry_job(job_id:str,user=Depends(require_role("producer")),csrf=Depends(check_csrf)):
     _,db_path,_=context();from sutramotion.jobs.queue import JobQueue
     queue=JobQueue(db_path);old=queue.get(job_id)
+    if old and old["kind"].startswith("editor_"):raise HTTPException(404,"Job not found")
     if not old or old["state"] not in {"failed","cancelled","interrupted","quarantined"}:raise HTTPException(409,"Only stopped jobs can be retried")
     if old["kind"] == "story_episode":
         from sutramotion.services.story_studio.store import Conflict, Store
@@ -536,8 +539,10 @@ def event_stream(request:Request,once:bool=False,last_event_id:str|None=Header(d
         deadline = monotonic() + 25
         while True:
             with closing(connect()) as db:
-                rows = db.execute("SELECT id,type,payload FROM events WHERE id>? ORDER BY id LIMIT 100",
-                                  (cursor,)).fetchall()
+                rows = db.execute("SELECT events.id,events.type,events.payload FROM events "
+                                  "LEFT JOIN jobs ON jobs.id=events.job_id WHERE events.id>? "
+                                  "AND (jobs.kind IS NULL OR jobs.kind NOT GLOB 'editor_*') "
+                                  "ORDER BY events.id LIMIT 100", (cursor,)).fetchall()
             for row in rows:
                 cursor = row["id"]
                 yield f"id: {cursor}\nevent: {row['type']}\ndata: {row['payload']}\n\n"

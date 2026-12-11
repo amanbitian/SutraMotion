@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100b1c">
+  <title>AI Video Editor · SutraMotion</title>
+  <link rel="stylesheet" href="/web/styles.css">
+  <link rel="stylesheet" href="/web/ai-editor.css">
+  <script type="module" src="/web/ai-editor.js"></script>
+</head>
+<body class="edit-shell">
+  <a class="edit-skip" href="#timeline-heading">Skip to timeline</a>
+  <header class="edit-header">
+    <a class="edit-brand" href="/" aria-label="SutraMotion home">
+      <img src="/web/assets/emblem.png" alt="" width="34" height="34">
+      <span>SutraMotion</span>
+    </a>
+    <div class="edit-header-title">
+      <h1>AI Video Editor</h1>
+      <span id="editor-revision"></span>
+    </div>
+    <div class="edit-header-actions">
+      <button type="button" class="btn edit-button" id="new-project">New project</button>
+      <button type="button" class="btn primary edit-button" id="show-export" data-needs-project disabled>Export</button>
+    </div>
+  </header>
+
+  <main class="edit-workspace" id="edit-workspace">
+    <div class="edit-projectbar">
+      <label class="edit-project-picker">Project <select id="project-select" class="field" disabled></select></label>
+      <div class="edit-project-actions">
+        <button type="button" class="btn edit-button" id="undo-edit" title="Undo" data-needs-project disabled>↶ <span>Undo</span></button>
+        <button type="button" class="btn edit-button" id="redo-edit" title="Redo" data-needs-project disabled>↷ <span>Redo</span></button>
+        <button type="button" class="btn edit-button" id="show-revisions" data-needs-project disabled>History</button>
+        <button type="button" class="btn edit-button" id="show-review" data-needs-project disabled>Review notes</button>
+      </div>
+      <output id="save-status" class="edit-save" aria-live="polite"></output>
+    </div>
+
+    <section class="edit-panel edit-library" aria-labelledby="media-heading">
+      <header class="edit-panel-header"><h2 id="media-heading">Media</h2><span class="edit-count" id="asset-count">0</span></header>
+      <form id="media-import" class="edit-import">
+        <label class="edit-import-button" id="media-picker-label">
+          <span class="edit-import-mark" aria-hidden="true">＋</span>
+          <span>Import media <small>Video, audio or images</small></span>
+          <input type="file" id="media-picker" accept="video/*,audio/*,image/*,.mkv,.mov,.mxf,.wav" multiple data-needs-project disabled>
+        </label>
+        <label class="edit-import-license">Source rights <input type="text" id="source-license" class="field" maxlength="300" placeholder="Optional license or provenance" data-needs-project disabled></label>
+        <progress id="import-progress" aria-label="Upload progress" hidden></progress>
+      </form>
+      <ul id="asset-list" class="edit-asset-list" aria-label="Project assets"></ul>
+      <p class="edit-muted edit-panel-empty" id="media-empty">Create or open a project to import media.</p>
+    </section>
+
+    <section class="edit-panel edit-viewer" aria-labelledby="preview-heading">
+      <header class="edit-panel-header">
+        <h2 id="preview-heading">Preview</h2>
+        <div class="edit-segments" id="preview-mode" aria-label="Preview source">
+          <button type="button" data-view="source" aria-pressed="true" disabled>Source</button>
+          <button type="button" data-view="render" aria-pressed="false" disabled>Rendered</button>
+          <button type="button" data-view="compare" aria-pressed="false" disabled>Compare</button>
+        </div>
+      </header>
+      <div class="edit-monitor" id="edit-monitor">
+        <div class="edit-monitor-empty" id="preview-empty">
+          <span class="edit-monitor-icon" aria-hidden="true"><i></i></span>
+          <strong id="preview-empty-title">Start with your media</strong>
+          <span id="preview-empty-detail">Open a project and import a file to begin editing.</span>
+        </div>
+        <div class="edit-monitor-deck" id="monitor-deck" hidden>
+          <figure id="source-view" hidden><figcaption>Source</figcaption><video id="source-video" controls playsinline preload="metadata" hidden></video><audio id="source-audio" controls preload="metadata" hidden></audio><img id="source-image" alt="Selected source" hidden></figure>
+          <figure id="render-view" hidden><figcaption>Rendered</figcaption><video id="render-video" controls playsinline preload="metadata"></video></figure>
+        </div>
+      </div>
+      <footer class="edit-viewer-footer">
+        <div class="edit-viewer-readout"><time id="playhead-time">00:00.000</time><span id="preview-context">Timeline playhead</span></div>
+        <button type="button" class="btn edit-button" id="render-preview" data-needs-project disabled>Render preview</button>
+      </footer>
+    </section>
+
+    <section class="edit-panel edit-inspector" aria-labelledby="inspector-heading">
+      <header class="edit-panel-header"><h2 id="inspector-heading">Inspector</h2></header>
+      <div class="edit-inspector-tabs edit-segments" id="inspector-tabs" aria-label="Inspector view">
+        <button type="button" data-inspector="clip" aria-pressed="true">Clip</button>
+        <button type="button" data-inspector="settings" aria-pressed="false">Settings</button>
+        <button type="button" data-inspector="workflow" aria-pressed="false">Workflow</button>
+      </div>
+      <div class="edit-inspector-content" id="inspector-content"></div>
+    </section>
+
+    <section class="edit-panel edit-timeline" aria-labelledby="timeline-heading">
+      <header class="edit-panel-header edit-timeline-header">
+        <h2 id="timeline-heading" tabindex="-1">Timeline</h2>
+        <div class="edit-timeline-actions">
+          <button type="button" class="btn edit-button" id="add-track" data-needs-project disabled>Add track</button>
+          <button type="button" class="btn edit-button" id="add-caption" data-needs-project disabled>Add caption</button>
+          <button type="button" class="btn edit-button" id="add-marker" data-needs-project disabled>Add marker</button>
+          <button type="button" class="btn edit-button" id="split-clip" data-needs-project disabled>Split</button>
+          <button type="button" class="btn edit-button" id="delete-clip" data-needs-project disabled>Remove</button>
+        </div>
+        <div class="edit-timeline-tools">
+          <label class="edit-check"><input type="checkbox" id="snap-timeline" checked> Snap</label>
+          <label for="timeline-zoom" class="edit-zoom">Zoom <input type="range" id="timeline-zoom" min="1" max="4" step="0.5" value="1"></label>
+        </div>
+      </header>
+      <div id="timeline-scroll" class="edit-timeline-scroll" role="group" aria-label="Timeline tracks"></div>
+      <footer class="edit-timeline-footer">
+        <label for="scrubber">Playhead</label>
+        <input type="range" id="scrubber" min="0" max="1" step="1" value="0" aria-label="Timeline playhead" disabled>
+        <span class="edit-duration" id="edit-duration">00:00.000</span>
+      </footer>
+    </section>
+
+    <section class="edit-panel edit-background" aria-labelledby="jobs-heading">
+      <details id="jobs-details">
+        <summary><h2 id="jobs-heading">Jobs &amp; exports</h2><span id="job-count" class="edit-count">0</span></summary>
+        <div id="job-list" class="edit-jobs-list"></div>
+      </details>
+      <details id="diagnostics-details">
+        <summary><h2>Diagnostics</h2></summary>
+        <div id="diagnostics-content" class="edit-diagnostics"></div>
+      </details>
+    </section>
+  </main>
+
+  <section id="sign-in-needed" class="edit-welcome" hidden>
+    <h2>Sign in to open the editor</h2>
+    <a class="btn primary edit-button" href="/">Go to SutraMotion</a>
+  </section>
+
+  <dialog class="edit-dialog" id="editor-dialog">
+    <form method="dialog" class="edit-dialog-dismiss"><button class="btn edit-button" aria-label="Close dialog" value="cancel">×</button></form>
+    <div id="editor-dialog-content"></div>
+  </dialog>
+  <div id="editor-notice" class="edit-notice" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
