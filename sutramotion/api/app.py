@@ -9,6 +9,7 @@ from sutramotion.api.routes.cinematic import router as cinematic_router
 from sutramotion.api.routes.story_studio import router as story_studio_router
 from sutramotion.api.routes.presenter_profiles import router as presenter_profiles_router
 from sutramotion.api.routes.presenter_editor import router as presenter_editor_router
+from sutramotion.api.routes.motion import router as motion_router
 
 ROOT=Path(__file__).resolve().parents[2]
 DB=ROOT/"data"/"sutramotion.db"
@@ -28,6 +29,7 @@ app.include_router(cinematic_router)
 app.include_router(story_studio_router)
 app.include_router(presenter_profiles_router)
 app.include_router(presenter_editor_router)
+app.include_router(motion_router)
 
 def connect():
     import sqlite3

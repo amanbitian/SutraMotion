@@ -36,7 +36,7 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
                     option(value, {render:'Existing render', presenter:'Presenter take', photo:'Talking photo', recording:'Translated recording'}[value], type)).join(''))}
                 ${field('Existing render', 'render', choices(sources.renders, scene.render, 'Choose a rendered video'))}
                 ${field('Presenter take', 'presenter', choices(sources.profiles.filter(row => row.kind === 'presenter'), scene.presenter, 'Choose a take'))}
-                ${field('Talking photo', 'photo', choices(catalogue.assets.filter(row => row.kind === 'image' && row.authorized_photo), scene.photo, 'Choose an authorized photo'))}
+                ${field('Talking photo', 'photo', choices(catalogue.assets.filter(row => row.kind === 'image'), scene.photo, 'Choose a photo'))}
                 ${field('Voice', 'voice', choices(sources.profiles.filter(row => row.kind === 'voice'), scene.voice, 'Stock narration'))}
                 ${field('Trained adapter', 'adapter', choices(catalogue.adapters || [], scene.adapter, 'Profile default'))}
                 ${field('Layout', 'layout', Object.entries({full:'Full screen',side:'Side by side',bubble:'Corner bubble',off:'Presenter off'})
@@ -49,6 +49,7 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
             <label>Narration <textarea class="field" name="text" maxlength="1600">${esc(scene.text)}</textarea></label>
             <label>Caption <input class="field" name="caption" maxlength="240" value="${esc(scene.caption)}"></label>
             <div class="actions">
+                <button class="btn" type="button" data-presenter-preview>Preview scene</button>
                 <button class="btn" type="button" data-presenter-move="-1" ${index === 0 ? 'disabled' : ''}>Move up</button>
                 <button class="btn" type="button" data-presenter-move="1" ${index === film.scenes.length - 1 ? 'disabled' : ''}>Move down</button>
                 <button class="btn" type="button" data-presenter-remove ${film.scenes.length === 1 ? 'disabled' : ''}>Remove</button>
@@ -60,7 +61,8 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
         return visibleJobs.map(job => `<p>${esc(job.title)} · ${esc(job.state)} ${esc(job.error || '')}
             ${job.state === 'completed' && job.training ? `<a href="${base}/editor/training/${esc(job.job_id)}">Download voice adapter</a>` : ''}
             ${job.state === 'completed' && !job.training ? `<a href="${base}/compositions/${esc(job.job_id)}">Watch</a>
-                <a download="presenter-video.mp4" href="${base}/compositions/${esc(job.job_id)}">Download MP4</a>` : ''}
+                <a download="presenter-video.mp4" href="${base}/compositions/${esc(job.job_id)}">Download MP4</a>
+                ${job.qc ? `<a href="${base}/compositions/${esc(job.job_id)}/qc">Quality report</a>` : ''}` : ''}
             ${['failed','cancelled','interrupted'].includes(job.state) ? `<button type="button" class="btn" data-presenter-retry="${esc(job.job_id)}">Retry</button>` : ''}
             ${['queued','running'].includes(job.state) ? `<button type="button" class="btn" data-presenter-cancel="${esc(job.job_id)}">Cancel</button>` : ''}
             </p>`).join('');
@@ -73,10 +75,9 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
             </fieldset>`;
         return `<details><summary>Train a voice adapter</summary>
             <form id="presenter-training">
-                ${field('Voice profile', 'voice', choices(sources.profiles.filter(row => row.kind === 'voice'), '', 'Choose an authorized voice'))}
+                ${field('Voice profile', 'voice', choices(sources.profiles.filter(row => row.kind === 'voice'), '', 'Choose a voice'))}
                 <label>Iterations <input class="field" name="iterations" type="number" min="20" max="1000" value="100" required></label>
                 ${sample('train', 1)}${sample('train', 2)}${sample('validation', 1)}
-                <label><input name="authorized" type="checkbox" required> I have permission to train on all selected recordings.</label>
                 <button class="btn">Queue training</button>
             </form>
         </details>`;
@@ -109,13 +110,12 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
     function mediaView() {
         const mode = {
             editor:{types:[['image','Image or logo'], ['video','Background video'], ['recording','Recording to translate']], accept:'.png,.jpg,.jpeg,.webp,.mp4,.mov'},
-            voice:{types:[['audio','Voice reference or recorded consent']], accept:'.wav,.mp3,.m4a,.webm,.flac,.ogg'},
-            avatar:{types:[['video','Presenter take'], ['image','Talking photo'], ['audio','Recorded consent']], accept:'.mp4,.mov,.png,.jpg,.jpeg,.webp,.wav,.mp3,.m4a,.webm,.flac,.ogg'},
+            voice:{types:[['audio','Voice reference']], accept:'.wav,.mp3,.m4a,.webm,.flac,.ogg'},
+            avatar:{types:[['video','Presenter take'], ['image','Talking photo']], accept:'.mp4,.mov,.png,.jpg,.jpeg,.webp'},
         }[currentTab];
         return `<form id="presenter-media" class="form-row">
             <label>Media <input class="field" name="file" type="file" accept="${mode.accept}" required></label>
             ${field('Use as', 'kind', mode.types.map(([value, name], index) => option(value, name, index === 0 ? value : '')).join(''))}
-            ${currentTab !== 'voice' ? '<label>Permission statement for likeness use <input class="field" name="consent" maxlength="2000"></label>' : ''}
             <button class="btn">Import media</button>
             ${currentTab === 'voice' && window.MediaRecorder && navigator.mediaDevices?.getUserMedia
                 ? '<button type="button" class="btn" data-presenter-record>Record voice reference</button>' : ''}
@@ -124,12 +124,12 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
 
     function avatarPreview() {
         const takes = sources.profiles.filter(row => row.kind === 'presenter');
-        const photos = catalogue.assets.filter(row => row.kind === 'image' && row.authorized_photo);
+        const photos = catalogue.assets.filter(row => row.kind === 'image');
         return `<div class="card-head"><h2>Generate an avatar clip</h2></div>
             <form id="presenter-avatar-preview">
-                <p class="subtle">Choose a saved avatar profile or import a photo with permission. Lip sync requires available GPU capacity.</p>
+                <p class="subtle">Choose a saved avatar profile or import a photo. Lip sync requires available GPU capacity.</p>
                 ${field('Avatar profile', 'presenter', choices(takes, '', 'Choose a video-based avatar'))}
-                ${field('Talking photo', 'photo', choices(photos, '', 'Choose an authorized photo'))}
+                ${field('Talking photo', 'photo', choices(photos, '', 'Choose a photo'))}
                 ${field('Narration voice', 'voice', choices(sources.profiles.filter(row => row.kind === 'voice'), '', 'Stock voice'))}
                 <label>Narration <textarea class="field" name="text" maxlength="1600" required></textarea></label>
                 <button class="btn primary">Queue avatar clip</button>
@@ -236,7 +236,7 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
             </div>
             ${mediaView()}
             <form id="presenter-translate" class="form-row">
-                ${field('Recording to translate', 'recording', choices(catalogue.assets.filter(row => row.kind === 'recording' && row.authorized_photo), '', 'Choose an authorized recording'))}
+                ${field('Recording to translate', 'recording', choices(catalogue.assets.filter(row => row.kind === 'recording'), '', 'Choose a recording'))}
                 ${field('Translate to', 'target', Object.entries({hi:'Hindi',en:'English',es:'Spanish',fr:'French',de:'German',it:'Italian',pt:'Portuguese'})
                     .map(([code, label]) => option(code, label, 'hi')).join(''))}
                 <button class="btn">Draft translated scenes</button>
@@ -258,7 +258,6 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
                 ${film.scenes.map(sceneView).join('')}
                 <div class="actions">
                     <button type="button" class="btn" data-presenter-add ${film.scenes.length >= 24 ? 'disabled' : ''}>Add scene</button>
-                    <button type="button" class="btn" data-presenter-preview>Preview first scene</button>
                     <button class="btn" value="save">Save project</button>
                     <button class="btn primary" value="render">Queue video</button>
                 </div>
@@ -295,6 +294,18 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
                 }
                 return scene;
             })};
+    }
+
+    function readPronunciation() {
+        const pronunciation = Object.create(null);
+        for (const line of lexicon.split('\n').filter(line => line.trim())) {
+            const equal = line.indexOf('=');
+            if (equal < 1 || !line.slice(0, equal).trim() || !line.slice(equal + 1).trim()) {
+                throw new Error('Write each pronunciation as word=spoken form');
+            }
+            pronunciation[line.slice(0, equal).trim()] = line.slice(equal + 1).trim();
+        }
+        return pronunciation;
     }
 
     function loadProject(id) {
@@ -414,7 +425,9 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
             if (button.type !== 'button') return;
             remember();
             if ('presenterPreview' in dataset) {
-                await queueVideo({...film, title:film.title || 'Scene preview', scenes:film.scenes.slice(0, 1)});
+                const index = Number(button.closest('[data-presenter-scene]').dataset.presenterScene);
+                const title = `${film.title || 'Preview'} · Scene ${index + 1}`.slice(0, 100);
+                await queueVideo({...film, title, pronunciation:readPronunciation(), scenes:[film.scenes[index]]});
                 return;
             }
             if ('presenterCopy' in dataset) {
@@ -487,11 +500,11 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
                 sources.profiles = (await api(base + '/profiles')).profiles;
                 setProfiles(sources.profiles);
                 renderApp();
-                notify('Profile saved. Record consent for this version before using it.');
+                notify('Profile saved');
             } else if (form.id === 'presenter-training') {
                 const data = new FormData(form);
                 const body = {voice:data.get('voice'), iterations:Number(data.get('iterations')),
-                    authorized:data.has('authorized'), train:[], validation:[]};
+                    train:[], validation:[]};
                 for (const row of form.querySelectorAll('[data-training-sample]')) {
                     body[row.dataset.trainingSample].push({asset:row.querySelector('[name=asset]').value,
                         text:row.querySelector('[name=transcript]').value});
@@ -502,7 +515,7 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
                 notify('Voice training queued');
             } else if (form.id === 'presenter-translate') {
                 const body = Object.fromEntries(new FormData(form));
-                if (!body.recording) throw new Error('Choose an authorized recording');
+                if (!body.recording) throw new Error('Choose a recording');
                 const result = await api(base + '/editor/translation', {method:'POST', body});
                 const asset = catalogue.assets.find(item => item.id === body.recording);
                 film = {...blankFilm(), title:`Translation · ${asset.name}`.slice(0, 100), scenes:result.scenes};
@@ -522,7 +535,7 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
                     reader.readAsDataURL(file);
                 });
                 const item = await api(base + '/editor/media', {method:'POST',
-                    body:{name:file.name, data:encoded, kind:data.get('kind'), consent:data.get('consent') || ''}});
+                    body:{name:file.name, data:encoded, kind:data.get('kind')}});
                 catalogue.assets.unshift(item);
                 if (item.kind === 'audio' && currentTab === 'voice') references.voice = item.id;
                 if (item.kind === 'video' && currentTab === 'avatar') references.presenter = item.id;
@@ -530,13 +543,7 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
                 renderApp();
                 notify('Media imported');
             } else {
-                const pronunciation = {};
-                for (const line of lexicon.split('\n').filter(line => line.trim())) {
-                    const equal = line.indexOf('=');
-                    if (equal < 1 || !line.slice(equal + 1).trim()) throw new Error('Write each pronunciation as word=spoken form');
-                    Object.defineProperty(pronunciation, line.slice(0, equal).trim(), {value:line.slice(equal + 1).trim(), enumerable:true, configurable:true});
-                }
-                film.pronunciation = pronunciation;
+                film.pronunciation = readPronunciation();
                 if (button?.value === 'save') {
                     const saved = await api(base + '/editor/projects', {method:'POST', body:{film, ...project}});
                     catalogue.projects = [saved, ...catalogue.projects.filter(row => row.id !== saved.id)];
@@ -560,7 +567,7 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
             let adapterReady = false;
             for (const job of running.slice(0, 5)) {
                 const status = await api('/api/jobs/' + encodeURIComponent(job.job_id));
-                Object.assign(job, {state:status.state, error:status.error});
+                Object.assign(job, {state:status.state, error:status.error, qc:!job.training && status.state === 'completed'});
                 if (job.training && job.state === 'completed') adapterReady = true;
             }
             if (adapterReady && active()) {
@@ -572,6 +579,5 @@ export function presenterEditor({app, api, esc, active, notify, renderApp, setPr
         finally { polling = false; }
     }, 2500);
 
-    return {view, refresh, loadScript, switcher, section: () => currentTab,
-        audioChoices: () => choices(catalogue.assets.filter(row => row.kind === 'audio'), '', 'No audio attached')};
+    return {view, refresh, loadScript, switcher, section: () => currentTab};
 }

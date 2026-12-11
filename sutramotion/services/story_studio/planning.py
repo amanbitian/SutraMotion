@@ -196,7 +196,7 @@ def plan(store: Store, episode_id: str, channel: Channel, snapshot: dict,
     writer, critic = provider(), provider(critic=True)
     script_schema, review_schema = writer_schema(channel), reviewer_schema(semantic)
     feedback: dict = {}
-    base = {"channel": channel.model_dump(exclude={"evidence"}), "characters": snapshot["cast"],
+    base = {"channel": channel.model_dump(exclude={"evidence", "animation"}), "characters": snapshot["cast"],
             "brief": snapshot["brief"], "evidence": evidence,
             "target_words": round((channel.min_seconds + channel.max_seconds) * 1.075),
             "target_lines_per_scene": script_schema["$defs"]["DraftShot"]["properties"]["lines"]["maxItems"],

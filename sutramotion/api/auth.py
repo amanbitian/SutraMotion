@@ -20,10 +20,13 @@ def skips_login(request:Request)->bool:
 
 def local_owner(db:sqlite3.Connection)->dict:
     # Votes and approvals record who acted, so use the first owner, adding one that cannot sign in if none exists.
-    db.execute("INSERT INTO users(name,role,password_hash,created_at) SELECT 'Local dev','owner',?,? "
-               "WHERE NOT EXISTS(SELECT 1 FROM users WHERE role='owner')",
-               (NO_PASSWORD,datetime.now(timezone.utc).isoformat()));db.commit()
     row=db.execute("SELECT * FROM users WHERE role='owner' ORDER BY id LIMIT 1").fetchone()
+    if row is None:
+        db.execute("INSERT INTO users(name,role,password_hash,created_at) SELECT 'Local dev','owner',?,? "
+                   "WHERE NOT EXISTS(SELECT 1 FROM users WHERE role='owner')",
+                   (NO_PASSWORD, datetime.now(timezone.utc).isoformat()))
+        db.commit()
+        row=db.execute("SELECT * FROM users WHERE role='owner' ORDER BY id LIMIT 1").fetchone()
     return {**dict(row),"csrf_token":DEV_TOKEN,"no_login":True}
 
 def current_user(request:Request):

@@ -7,7 +7,6 @@ import tempfile
 import zipfile
 from contextlib import closing
 from pathlib import Path
-from typing import Literal
 
 from pydantic import Field, model_validator
 
@@ -29,7 +28,7 @@ class Training(Strict):
     train: list[Sample] = Field(min_length=2, max_length=40)
     validation: list[Sample] = Field(min_length=1, max_length=10)
     iterations: int = Field(default=100, ge=20, le=1000)
-    authorized: Literal[True]
+    authorized: bool | None = Field(default=None, exclude=True)
 
     @model_validator(mode="after")
     def disjoint_samples(self):
@@ -51,7 +50,7 @@ def completed_adapter(root: Path, queue, adapter: str, voice: str, version: str)
         raise ValueError("Choose a completed voice adapter")
     record = json.loads(job["payload"])
     if record["training"]["voice"] != voice or record["voice_version"] != version:
-        raise ValueError("Voice adapter requires the same authorized voice profile version used in training")
+        raise ValueError("Voice adapter requires the same voice profile version used in training")
     return path
 
 
@@ -69,7 +68,7 @@ def sample_path(root: Path, queue, asset: str) -> Path:
 
 def train(root: Path, queue, job: dict, payload: dict) -> None:
     request = Training.model_validate(payload["training"])
-    if versions(queue.db_path, request.voice, None)["voice_version"] != payload["voice_version"]:
+    if versions(request.voice, None)["voice_version"] != payload["voice_version"]:
         raise ValueError("Voice profile version changed before training")
     from sutramotion.gpu.presenter_runtime import run
 

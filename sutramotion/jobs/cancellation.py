@@ -40,7 +40,10 @@ def run_process(args: list[str], *, cwd=None, env=None, timeout: float | None = 
         raise ValueError("GPU process leases require the Linux scheduler")
     launch = {} if windows else {"start_new_session": True, "pass_fds": pass_fds}
     with subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, text=True, **launch) as process:
+                          # Model tools print UTF-8 (progress bars, names); Windows would read it as cp1252
+                          # and the reader thread would crash, losing the output.
+                          stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+                          **launch) as process:
         try:
             if on_start:
                 on_start(process.pid)

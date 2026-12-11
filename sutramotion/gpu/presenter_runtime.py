@@ -9,7 +9,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from threading import Event, Thread
 
-from sutramotion.gpu import gateway
+from sutramotion.gpu import gateway, handover
 from sutramotion.gpu.config import VISIBILITY, load_config
 from sutramotion.gpu.scheduler import exclusive
 from sutramotion.gpu.training import read_claim
@@ -17,6 +17,7 @@ from sutramotion.jobs.cancellation import JobCancelled, cancellable, run_process
 
 GIB = 1024**3
 REQUIRED_VRAM = {"tts": 12, "lipsync": 10, "voice_training": 14}
+REVOKE_AFTER = 3  # Consecutive failed checks while running (about 30 s at the 10 s poll) before stopping a job.
 
 
 def _hip_inventory(env: dict[str, str]) -> dict[int, str]:
@@ -54,14 +55,20 @@ def _windows_headroom(config, card, role, *, running: bool = False) -> None:
             "ts", "vram_total_bytes", "vram_used_bytes", "temp_junction_c", "gpu_busy_pct"))
     except (KeyError, TypeError, ValueError) as exc:
         raise RuntimeError("Dual GPU Studio did not report current GPU capacity and temperature") from exc
-    if (not 0 <= time.time() - timestamp <= 15 or not 0 <= used < total or not 0 <= busy <= 100
-            or not 0 <= temperature < config.thermal_pause_c
-            or not .90 <= total / (card.vram_gb_hint * GIB) <= 1.10
+    age = time.time() - timestamp
+    if not 0 <= age <= 15:
+        raise RuntimeError(f"Presenter GPU telemetry is {age:.0f} s old")
+    if not 0 <= temperature < config.thermal_pause_c:
+        raise RuntimeError(f"{card.name_hint} junction temperature is {temperature:.0f} °C; "
+                           f"the limit is {config.thermal_pause_c} °C (thermal_pause_c in config/gpu.yaml)")
+    if (not 0 <= used < total or not 0 <= busy <= 100 or not .90 <= total / (card.vram_gb_hint * GIB) <= 1.10
             or card.name_hint.casefold() not in hardware.get("name", "").casefold()):
-        raise RuntimeError("Presenter GPU telemetry is stale, unexpected or above its thermal limit")
+        raise RuntimeError("Presenter GPU telemetry does not match the configured card")
     holders = status.get("lane_holders")
     lane = hardware.get("lane")
-    if not isinstance(holders, dict) or not lane or holders.get(lane) or read_claim(config):
+    holder = (holders or {}).get(lane) if isinstance(holders, dict) else None
+    if (not isinstance(holders, dict) or not lane or read_claim(config)
+            or (holder and holder.get("holder") != handover.HOLDER)):
         raise RuntimeError("The presenter GPU is reserved by another job")
     if not running:
         if busy > 15 or total - used < REQUIRED_VRAM[role] * GIB:
@@ -71,6 +78,28 @@ def _windows_headroom(config, card, role, *, running: bool = False) -> None:
         free_ram = system.get("ram_available_bytes")
         if not isinstance(free_ram, int) or free_ram < 10 * GIB:
             raise RuntimeError("Presenter models need at least 10 GiB of available system memory")
+
+
+def _dual_gpu_lane(card) -> str:
+    """Dual GPU Studio's lane key for the configured card, matched by PCI address."""
+    gateway._confirm_gateway("presenter")
+    inventory = gateway._request("/api/hardware", 5, role="presenter").get("hardware") or {}
+    lanes = [item.get("lane") for item in inventory.get("gpus", []) if item.get("pci_bus") == card.windows_pci_bus]
+    if len(lanes) != 1 or not lanes[0]:
+        raise RuntimeError("Dual GPU Studio has no lane for the presenter GPU")
+    return lanes[0]
+
+
+def _admit(config, card, role, *, wait: float = 60) -> None:
+    """Admission, allowing time for memory to show as free after the chat model is unloaded."""
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            return _windows_headroom(config, card, role)
+        except RuntimeError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(3)
 
 
 def run(root: Path, role: str, command: list[str], *, env: dict[str, str], cwd: Path, timeout: int):
@@ -99,7 +128,9 @@ def run(root: Path, role: str, command: list[str], *, env: dict[str, str], cwd: 
         for lock in ("single.lock", card.identifier + ".lease"):
             if locks.enter_context(exclusive(config.lease_dir / lock)) is None:
                 raise RuntimeError("A SutraMotion GPU job is already running")
-        _windows_headroom(config, card, role)
+        # The chat model shares this card, so it is paused for the job and loaded again afterwards.
+        locks.enter_context(handover.borrowed(_dual_gpu_lane(card)))
+        _admit(config, card, role)
         candidates = [index for index, bus in _hip_inventory(base_env).items() if bus == card.windows_pci_bus]
         if len(candidates) != 1:
             raise RuntimeError("HIP did not find the configured presenter GPU")
@@ -108,13 +139,18 @@ def run(root: Path, role: str, command: list[str], *, env: dict[str, str], cwd: 
             raise RuntimeError("HIP could not isolate the configured presenter GPU")
         _windows_headroom(config, card, role)
         failure = None
+        misses = 0
 
         def revoked():
-            nonlocal failure
+            # One late or odd reading under full load is common; stop only when checks keep failing.
+            nonlocal failure, misses
             try:
                 _windows_headroom(config, card, role, running=True)
+                misses = 0
             except RuntimeError as exc:
-                failure = exc
+                misses += 1
+                if misses >= REVOKE_AFTER:
+                    failure = exc
             return failure is not None
 
         # Network and subprocess checks inside the revocation callback must not call

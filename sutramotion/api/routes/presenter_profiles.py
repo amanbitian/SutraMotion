@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 from contextlib import closing
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
@@ -32,26 +31,12 @@ def list_profiles(user=Depends(current_user)):
         with closing(connect()) as db:
             rows = catalogue(db)
             for row in rows:
-                record = db.execute("SELECT subject, recorded_at FROM presenter_consents WHERE profile_id=? AND version_id=?",
-                                    (row["id"], row["active_version"])).fetchone()
-                if record:
-                    row["consent"] = f"Recorded for {record['subject']} on {record['recorded_at']}"
-                    audio = db.execute("SELECT asset FROM presenter_consent_audio WHERE profile_id=? AND version_id=?",
-                                       (row["id"], row["active_version"])).fetchone()
-                    if audio and user["role"] in {"owner", "producer"}:
-                        row["consent_audio"] = audio[0]
                 if user["role"] not in {"owner", "producer"}:
                     row.pop("settings", None)
                     row.pop("asset", None)
         return {"profiles": rows}
     except (OSError, RuntimeError, sqlite3.Error) as exc:
         raise HTTPException(503, str(exc)) from exc
-
-
-class ConsentBody(BaseModel):
-    subject: str = Field(min_length=1, max_length=200)
-    statement: str = Field(min_length=10, max_length=2000)
-    audio: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
 
 
 class BatchBody(BaseModel):
@@ -88,7 +73,7 @@ def generate_presenter(body: GenerateBody, user=Depends(require_role("producer")
     if not text:
         raise HTTPException(422, "Enter narration text")
     try:
-        selected = versions(DB, body.voice, body.presenter)
+        selected = versions(body.voice, body.presenter)
         queue = JobQueue(DB)
         job = queue.enqueue("presenter_studio", ["youtube"], {**body.model_dump(), "text": text, **selected}, kind="presenter_generate")
         return {"job_id": job, "state": "queued"}
@@ -136,6 +121,22 @@ def download_composition(job_id: str, user=Depends(current_user)):
     return FileResponse(path, media_type="video/mp4", filename="presenter-video.mp4", content_disposition_type="inline")
 
 
+@router.get("/compositions/{job_id}/qc")
+def composition_qc(job_id: str, user=Depends(current_user)):
+    from sutramotion.api.app import DB, ROOT
+    from sutramotion.jobs.queue import JobQueue
+    from sutramotion.services.presenter_composition import output_path
+
+    try:
+        path = output_path(ROOT, job_id).with_suffix(".qc.json")
+    except ValueError as exc:
+        raise HTTPException(404, "Presenter quality report not found") from exc
+    job = JobQueue(DB).get(job_id)
+    if not job or job["kind"] != "presenter_film" or job["state"] != "completed" or not path.is_file():
+        raise HTTPException(404, "Presenter quality report not found")
+    return FileResponse(path, media_type="application/json", filename="presenter-qc.json")
+
+
 @router.post("/document-script")
 def document_script(body: DocumentBody, user=Depends(require_role("producer")), csrf=Depends(check_csrf)):
     from sutramotion.services import presenter_document
@@ -158,34 +159,3 @@ def create_batch(body: BatchBody, user=Depends(require_role("producer")), csrf=D
         return {"videos": presenter_batch.enqueue(JobQueue(DB), briefs)}
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-
-
-@router.post("/profiles/{profile_id}/consent")
-def record_consent(profile_id: str, body: ConsentBody, user=Depends(require_role("producer")), csrf=Depends(check_csrf)):
-    from sutramotion.api.app import ROOT, connect
-    from sutramotion.services.presenter_editor import asset_path
-    try:
-        with closing(connect()) as db:
-            found = next((p for p in catalogue(db) if p["id"] == profile_id and p["active_version"]), None)
-    except (OSError, RuntimeError, sqlite3.Error) as exc:
-        raise HTTPException(503, str(exc)) from exc
-    if not found:
-        raise HTTPException(404, "Active profile version not found")
-    subject, statement = body.subject.strip(), body.statement.strip()
-    if not subject or len(statement) < 10:
-        raise HTTPException(422, "Provide the subject and a consent statement")
-    with closing(connect()) as db, db:
-        if body.audio:
-            try:
-                source = asset_path(ROOT, db, body.audio)
-                if source.suffix != ".wav":
-                    raise ValueError("Choose an imported audio recording of consent")
-            except ValueError as exc:
-                raise HTTPException(422, str(exc)) from exc
-            db.execute("INSERT OR REPLACE INTO presenter_consent_audio VALUES(?,?,?)",
-                       (profile_id, found["active_version"], body.audio))
-        db.execute("""INSERT INTO presenter_consents(profile_id,version_id,subject,statement,recorded_by,recorded_at)
-            VALUES(?,?,?,?,?,?) ON CONFLICT(profile_id,version_id) DO UPDATE SET
-            subject=excluded.subject,statement=excluded.statement,recorded_by=excluded.recorded_by,recorded_at=excluded.recorded_at""",
-            (profile_id, found["active_version"], subject, statement, user["id"], datetime.now(timezone.utc).isoformat()))
-    return {"status": "recorded", "version_id": found["active_version"]}

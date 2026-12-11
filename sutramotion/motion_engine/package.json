@@ -1,0 +1,8 @@
+{
+  "name": "sutramotion-motion-runtime",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@dimforge/rapier2d-deterministic-compat": "0.21.0"
+  }
+}

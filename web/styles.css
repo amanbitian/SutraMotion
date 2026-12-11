@@ -94,6 +94,10 @@
 .presenter-editor .form-row { flex-wrap: wrap; align-items: end; }
 .presenter-editor textarea { min-height: 4.5rem; }
 .presenter-editor form + form { margin-top: 1rem; }
+.film-style.motion-sample { display: grid; gap: .6rem; text-align: left; align-content: start; }
+.motion-sample img { width: 100%; height: auto; border-radius: .35rem; }
+.motion-sample[aria-pressed="true"] { border-color: #ca5d20; }
+#motion-project .form-row { flex-wrap: wrap; }
 .presenter-tabs {
     display: flex;
     flex-wrap: wrap;

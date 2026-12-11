@@ -15,6 +15,8 @@ On this computer the studio opens without a username or password. To ask for one
 
 Open the studio at http://127.0.0.1:8420. Run `.venv/bin/sutramotion worker` in a second terminal to process queued builds and retakes. To build directly, run `.venv/bin/sutramotion build projects/fixture_demo --format all --foreground`. Each build stores its own artifacts under `projects/<id>/build/output`.
 
+Local Studio opens without sign-in or consent forms. Changes to those workflows require the workspace owner's explicit approval.
+
 ## Animated explainers
 
 In **Explainers**, enter a topic or editing direction, choose a style and formats, and create a draft. SutraMotion writes the storyboard with a local model, times the motion to narration, and queues a video. Preview the draft in the studio. To change a section, choose its scene and describe the edit. A scene preview renders just that section. A full rebuild reuses cached visuals and narration for unchanged scenes.
@@ -53,6 +55,8 @@ Start the AMD Dual GPU Studio service on the same Windows or Ubuntu host. SutraM
 To show **Generate scene artwork**, start your local ComfyUI instance and set `SUTRAMOTION_COMFYUI_URL=http://127.0.0.1:8188` for both SutraMotion's web process and worker. The connector uses the installed `DreamShaper_8_pruned.safetensors` checkpoint by default. ComfyUI can resolve it through its existing shared model directory in `extra_model_paths.yaml`. Set `SUTRAMOTION_COMFYUI_CHECKPOINT` to select another compatible image checkpoint. When you generate artwork, the worker places it in the selected scene and queues a scene preview. Choose **Short cutaway** in the scene editor to show the generated still briefly with a slow push-in and return to the diagram. Existing training claims pause new artwork requests.
 
 See the six [explainer workflow references](docs/explainer-samples.md).
+
+Use [Programmable Motion](docs/motion-engine.md) for cue-driven styles, physics, scene review and scheduled explainer drafts.
 
 For a new checkout, install the core packages in a Python 3.11 or newer virtual environment with `pip install -e '.[dev]'`. See [provider setup](docs/providers.md) for local speech dependencies.
 

@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import json
-import sqlite3
 import tempfile
 import zipfile
-from contextlib import closing
 from pathlib import Path
 
 from sutramotion.media.ffmpeg import run_ffmpeg
@@ -15,7 +13,7 @@ from sutramotion.services.presenter_profiles import clone_database, voice_refere
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def synthesize(project: Path, text: str, output: Path, provider: dict, *, db_path: Path | None = None,
+def synthesize(project: Path, text: str, output: Path, provider: dict, *,
                expected_version: str | None = None, checkpoint_file: Path | None = None) -> None:
     profile = provider.get("voice")
     if not profile:
@@ -23,14 +21,6 @@ def synthesize(project: Path, text: str, output: Path, provider: dict, *, db_pat
     reference = voice_reference(clone_database(), profile)
     if expected_version and expected_version != reference["version_id"]:
         raise ValueError("The voice profile changed during generation")
-    # Consent is attached to the exact active version, so changing the source
-    # reference cannot silently reuse an earlier authorization.
-    from sutramotion.api.app import DB
-    with closing(sqlite3.connect(db_path or DB)) as db:
-        consent = db.execute("SELECT 1 FROM presenter_consents WHERE profile_id=? AND version_id=?",
-                             (profile, reference["version_id"])).fetchone()
-    if not consent:
-        raise ValueError("Record consent for the active voice profile version in Presenter Studio")
     python = engine_path("voxcpm", "python", "SUTRAMOTION_VOXCPM_PYTHON")
     model = engine_path("voxcpm", "model", "SUTRAMOTION_VOXCPM_MODEL")
     if not python.is_file() or not all((model / item).is_file() for item in ("config.json", "model.safetensors", "audiovae.pth")):

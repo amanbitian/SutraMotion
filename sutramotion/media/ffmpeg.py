@@ -11,7 +11,8 @@ from sutramotion.jobs.cancellation import checkpoint, run_process
 
 
 def _binary(name: str) -> str:
-    binary = os.environ.get("SUTRAMOTION_FFMPEG") if name == "ffmpeg" else None
+    override = {"ffmpeg":"SUTRAMOTION_FFMPEG", "ffprobe":"SUTRAMOTION_FFPROBE"}.get(name)
+    binary = os.environ.get(override) if override else None
     binary = binary or shutil.which(name)
     if binary is None and name == "ffmpeg":
         try:

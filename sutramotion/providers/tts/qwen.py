@@ -18,11 +18,11 @@ def synthesize(project: Path, text: str, output: Path, provider: dict) -> None:
     if not voice.replace("_", "").replace("-", "").isalnum():
         raise ValueError("invalid voice reference name")
     reference = private_path(project.parent.parent, f"voices/{voice}")
-    reference_audio, transcript, consent = (
-        rooted_path(reference, name) for name in ("ref.wav", "ref.txt", "consent.md")
+    reference_audio, transcript = (
+        rooted_path(reference, name) for name in ("ref.wav", "ref.txt")
     )
-    if any(not path.is_file() or not path.stat().st_size for path in (reference_audio, transcript, consent)):
-        raise ValueError("Qwen3-TTS requires an authorized voice reference, exact transcript, and consent file")
+    if any(not path.is_file() or not path.stat().st_size for path in (reference_audio, transcript)):
+        raise ValueError("Qwen3-TTS requires a voice reference and its exact transcript")
     version = (provider.get("model") or "0.6b").lower()
     if version not in VERSIONS:
         raise ValueError("Qwen3-TTS model must be 0.6b or 1.7b")
@@ -43,7 +43,7 @@ def synthesize(project: Path, text: str, output: Path, provider: dict) -> None:
         else:
             result = run_process(argv, cwd=ROOT, env={**environment, "SUTRAMOTION_DEVICE": "cpu"}, timeout=900)
         if result.returncode:
-            raise RuntimeError("Qwen3-TTS worker failed to synthesize the approved voice")
+            raise RuntimeError("Qwen3-TTS worker failed to synthesize the selected voice")
         run_ffmpeg(["-i", str(raw), "-ac", "1", "-ar", "48000", "-c:a", "pcm_f32le", str(output)])
     finally:
         raw.unlink(missing_ok=True)

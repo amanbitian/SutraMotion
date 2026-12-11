@@ -4,9 +4,11 @@ cards:
   r9700: {uuid: GPU-32de153ecb669b37, name_hint: R9700, vram_gb_hint: 32, windows_pci_bus: "0000:03:00.0"}
   rx9070xt: {uuid: GPU-22e846565625f27a, name_hint: RX 9070 XT, vram_gb_hint: 16, windows_pci_bus: "0000:07:00.0"}
 roles:
-  tts: {card: rx9070xt, fallback: skip}
-  lipsync: {card: rx9070xt, fallback: skip}
-  voice_training: {card: rx9070xt, fallback: skip}
+  # Voice and face models borrow the R9700 from the Dual GPU Studio chat model while they run; the
+  # RX 9070 XT drives the desktop and rarely has the 10-14 GiB they need.
+  tts: {card: r9700, fallback: skip}
+  lipsync: {card: r9700, fallback: skip}
+  voice_training: {card: r9700, fallback: skip}
   video_youtube: {card: r9700, fallback: cpu}
   video_reel: {card: rx9070xt, fallback: cpu}
 training_claim_file: /run/user/1000/sutramotion-training.json

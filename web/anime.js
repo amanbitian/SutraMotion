@@ -57,6 +57,8 @@ export function animeStudio({app, api, esc, isActive, notify, renderApp}) {
                 ${select('Palette', 'palette', [['dusk', 'Dusk'], ['daylight', 'Daylight'], ['moonlight', 'Moonlight']], profile.palette)}
                 ${select('Background', 'background', [['illustrated', 'Local illustrated sets'],
                     ...(catalog.comfyui || profile.background === 'comfyui' ? [['comfyui', 'Local ComfyUI scenery']] : [])], profile.background)}
+                ${select('Animation', 'animation', [['existing', 'Existing Anime'], ['procedural', 'Procedural Stories'],
+                    ['pixel', 'Pixel Stories'], ['hybrid', 'Hybrid Anime']], profile.animation)}
                 ${select('Audio', 'audio', [['kokoro', 'Local Kokoro voices'], ['silent', 'Captioned · silent']], profile.audio)}
                 ${text('Minimum script score', 'minimum_script_score', profile.minimum_script_score ?? 85,
                     'type="number" min="0" max="100" required')}

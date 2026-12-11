@@ -4,6 +4,7 @@ from contextlib import ExitStack, contextmanager
 from typing import Callable
 from sutramotion.engine.locking import file_lock
 from sutramotion.gpu.gateway import counting
+from sutramotion.gpu.handover import keep
 from sutramotion.jobs.queue import JobQueue
 from sutramotion.jobs.cancellation import JobCancelled, cancellable, checkpoint
 
@@ -46,7 +47,8 @@ def run_loop(queue: JobQueue, handle: Callable[[dict], None], *, poll_seconds: f
             if job is None:
                 time.sleep(poll_seconds);continue
             try:
-                with cancellable(lambda: queue.is_cancelled(job["id"])), counting(job["project_id"]):
+                # keep(): a GPU lane borrowed for voice or face models is given back once, when the job ends.
+                with cancellable(lambda: queue.is_cancelled(job["id"])), counting(job["project_id"]), keep():
                     checkpoint()
                     handle(job)
                     checkpoint()

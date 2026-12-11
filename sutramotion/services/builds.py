@@ -48,10 +48,16 @@ from sutramotion.services.projects import rooted_project
 
 def enqueue(root: Path, db_path: Path, project_id: str, formats: list[str],
             payload: dict | None = None, priority: int = 0) -> str:
-    rooted_project(root, project_id)
+    directory = rooted_project(root, project_id)
     if not formats or set(formats) - {"youtube", "reel"}:
         raise ValueError("formats must include youtube and/or reel")
-    return JobQueue(db_path).enqueue(project_id, formats, payload, priority)
+    from sutramotion.motion_engine.revisions import revision
+
+    options = dict(payload or {})
+    options.pop("motion_revision", None)
+    if pinned := revision(directory):
+        options["motion_revision"] = pinned
+    return JobQueue(db_path).enqueue(project_id, formats, options, priority)
 
 
 def _timelines(ordered: list[str], audio: dict) -> tuple[list[Caption], list[dict], int]:
@@ -100,7 +106,8 @@ def build_step(progress, name: str):
 def _render_format(work: Path, destination: Path, config: dict, order: list[str],
                    scene_data: dict, audio: dict, project, storyboard, plan: dict, fmt: str,
                    warnings: list[str], root: Path, cache: Cache,
-                   *, scene_workers: int = 1, audio_seconds: float = 0., progress=None) -> dict:
+                   *, scene_workers: int = 1, audio_seconds: float = 0., progress=None,
+                   programmable=None, motion_revision: str | None = None) -> dict:
     work.mkdir()
     destination.mkdir()
     warnings = list(warnings)
@@ -221,10 +228,17 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
         from sutramotion.nodes import three_film
 
         three_source = three_film.fingerprint()
+    motion_scenes = {}
+    if programmable:
+        from sutramotion.motion_engine import render as motion_render
+        from sutramotion.motion_engine.timeline import compile_scene
+
+        motion_source = motion_render.fingerprint()
 
     def render_picture(scene_id):
         scene = scene_data[scene_id]
-        native = three_source is not None and scene["template"] == "Explainer"
+        motion = programmable is not None and scene["template"] == "Explainer"
+        native = not motion and three_source is not None and scene["template"] == "Explainer"
         text = " ".join(segment["display_text"] for segment in scene["segments"])
         path = work / f"{scene_id}.mp4"
         cuemap = CueMap.model_validate(audio[scene_id][1]["cuemap"])
@@ -245,7 +259,7 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
                 f"{name}_video": str(project_dir / "media" / f"{name}.mp4") for name in footage
             }}
         notes = (audit_layout(scene, text, scene_config, draft, logo, avatar_data is not None)
-                 if project.motion_style and not native
+                 if project.motion_style and not native and not motion
                  and scene["template"] in {"Explainer", "FootageExplainer"} else [])
         picture = {name: value for name, value in scene.items() if name != "chapter"}
         item_marks = (three_film.spoken_marks(scene, cuemap, audio[scene_id][1].get("words") or
@@ -257,9 +271,27 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
                                   "compositor": file_sha256(Path(__file__).parents[1] / "avatar/compositor.py"),
                                   **({"three": three_source, "device": project.video_device,
                                       "marks": item_marks} if native else {})})
+        namespace = "motion_visual_v1" if motion else "visual"
         outputs = ["scene.mp4", "scene.png", *(["device.txt"] if native else [])]
-        with cache.lock("visual", visual_key):
-            cached = cache.valid("visual", visual_key)
+        if motion:
+            from sutramotion.jobs.worker import JobRejected
+            from sutramotion.motion_engine.assets import prepare_art
+            from sutramotion.motion_engine.assurance import model as critic_model
+
+            words_for_scene = audio[scene_id][1].get("words") or align_proportional(audio[scene_id][1]["text_by_segment"], cuemap)
+            try:
+                frame_plan = compile_scene(scene, programmable, cuemap, words_for_scene, config,
+                                           draft=draft, avatar=bool(avatar_data), project=project_dir)
+                if scene_photo_hash:
+                    frame_plan["art"] = prepare_art(project_dir, scene_photo)
+            except (ValueError, OSError) as exc:
+                raise JobRejected(f"{scene_id} motion plan failed: {exc}") from exc
+            visual_key = stable_hash({"motion": frame_plan, "renderer": motion_source, "format": config,
+                                      "rig": rig_hash, "visemes": avatar_data, "photo": scene_photo_hash,
+                                      "critic": critic_model() if programmable.visual_review else None})
+            outputs.append("scene.qa.json")
+        with cache.lock(namespace, visual_key):
+            cached = cache.valid(namespace, visual_key)
             if not cached:
                 folder = work / scene_id
                 folder.mkdir()
@@ -271,7 +303,17 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
                     target = band[1] - band[0] if band else min(400, config["height"] // 3)
                     scale = target / max(rig_info["canvas"])
                     render_avatar(rig, avatar_data, scene_id, scene["avatar_expression"], avatar, scale)
-                if native:
+                if motion:
+                    try:
+                        if programmable.visual_review:
+                            motion_render.render_reviewed(frame_plan, rendered, config, root=root, avatar=avatar, cache=cache)
+                        else:
+                            motion_render.render(frame_plan, rendered, config, avatar=avatar, cache=cache)
+                    except (ValueError, RuntimeError) as exc:
+                        from sutramotion.jobs.worker import JobRejected
+
+                        raise JobRejected(f"{scene_id} motion render failed: {exc}") from exc
+                elif native:
                     device = three_film.render(scene, scene_config, cuemap, rendered, draft,
                                                device="cpu" if project.video_device == "cpu" else "auto",
                                                item_marks=item_marks)
@@ -279,14 +321,21 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
                 else:
                     render_scene(scene, text, scene_config, scene_frames, rendered, draft,
                                  avatar=avatar, logo=logo, cuemap=cuemap)
-                cache.commit("visual", visual_key, folder, outputs)
+                cache.commit(namespace, visual_key, folder, outputs)
             from shutil import copyfile
 
-            entry = cache.entry("visual", visual_key)
+            entry = cache.entry(namespace, visual_key)
             copyfile(entry / "scene.mp4", path)
             copyfile(entry / "scene.png", path.with_suffix(".png"))
             if native:
                 three_devices.append((entry / "device.txt").read_text(encoding="utf-8"))
+            if motion:
+                style = frame_plan["style"]
+                motion_scenes[scene_id] = {
+                    "style": style["id"], "version": style["version"], "seed": frame_plan["seed"],
+                    "component": frame_plan["component"]["component"], "component_version": frame_plan["component_version"],
+                    "qa": json.loads((entry / "scene.qa.json").read_text(encoding="utf-8")),
+                }
         return path, visual_key, notes, cached
 
     def frame_scene(scene_id):
@@ -330,7 +379,10 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
                        band=config.get("caption_band"), color=color,
                        animate_scale=project.motion_style is None), encoding="utf-8",
         )
-        filters = "setpts=N/(30*TB),ass=captions.ass"
+        # The motion clips already carry 30 fps timestamps. Changing color metadata
+        # between a brand card and a scene can reinitialize the filter graph and
+        # restart the setpts frame counter, dropping frames at the boundaries.
+        filters = "ass=captions.ass" if motion_scenes else "setpts=N/(30*TB),ass=captions.ass"
     final = destination / "final.mp4"
     from sutramotion.gpu.video_encode import encode_video
 
@@ -382,13 +434,17 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
         repaired.replace(final)
         readings = measure(final, lufs, peak)
 
+    graphics = "gpu" if three_devices and set(three_devices) == {"gpu"} else "cpu"
+    if motion_scenes:
+        modes = {entry["qa"]["mode"] for entry in motion_scenes.values()}
+        graphics = "mixed" if len(modes) > 1 else "browser auto" if modes == {"auto"} else "cpu"
     manifest = {
         "project_id": project.id, "build_class": plan["build_class"], "class_reasons": plan["class_reasons"],
         "format": fmt, "title": export_title, "fact_snapshot": project.fact_snapshot, "scenes": order,
         "config_hash": stable_hash({"project": project.model_dump(mode="json"), "format": config}),
         "git_commit": None, "tools": {"sutramotion": "0.4.0"}, "model_hashes": {},
         "gpu_uuids": [encoder_gpu] if encoder_gpu else [], "video_encoder": encoder,
-        "render_devices": {"motion_graphics": "gpu" if three_devices and set(three_devices) == {"gpu"} else "cpu",
+        "render_devices": {"motion_graphics": graphics,
                            "final_encode": "gpu" if encoder_gpu else "cpu"},
         "audio_remastered": audio_remastered,
         "visual_cache_hits": sum(picture[-1] for picture in pictures),
@@ -402,6 +458,8 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
     }
     if chapter_list:
         manifest["chapters"] = chapter_list
+    if motion_scenes:
+        manifest["programmable_motion"] = {"revision":motion_revision, "renderer_hash":motion_source, "scenes":motion_scenes}
     if project.motion_style:
         manifest["motion_style"] = config["motion_style"]
         manifest["sound_design"] = project.explainer_audio
@@ -460,10 +518,22 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
 
 def run_build(root: Path, project_id: str, formats: list[str] | None = None, *,
               preview: bool = False, scene: str | None = None, until: str | None = None,
-              hook: str | None = None, db_path: Path | None = None, progress=None) -> dict:
+              hook: str | None = None, db_path: Path | None = None, progress=None,
+              motion_revision: str | None = None) -> dict:
     root = root.resolve()
     project_dir = rooted_project(root, project_id)
     project, storyboard, facts, lexicon = load_project(project_dir)
+    from sutramotion.motion_engine.registry import read_manifest
+    from sutramotion.motion_engine.revisions import revision
+
+    programmable = read_manifest(project_dir) if motion_revision != "" else None
+    pinned = revision(project_dir, project) if programmable else None
+    if motion_revision and motion_revision != pinned:
+        raise ValueError("Programmable Motion inputs changed after queueing. Queue a fresh build.")
+    if programmable:
+        explainer_ids = {item.id for item in storyboard.scenes if item.template == "Explainer"}
+        if not explainer_ids or set(programmable.overrides) - explainer_ids:
+            raise ValueError("Programmable Motion must address Explainer scenes in the current storyboard")
     plan, issues = compile_plan(project, storyboard, facts, lexicon, project_dir, draft=preview)
     if any(issue.code == "E_DRAFT_FACT" for issue in issues) and not preview:
         plan, issues = compile_plan(project, storyboard, facts, lexicon, project_dir, draft=True)
@@ -539,8 +609,8 @@ def run_build(root: Path, project_id: str, formats: list[str] | None = None, *,
         staging.mkdir()
         from sutramotion.gpu.video_encode import parallel_formats
 
-        dual_format = project.video_device == "auto" and parallel_formats(root, list(orders))
-        worker_limit = min(4, max(1, (os.cpu_count() or 1) // (12 if dual_format else 6)))
+        dual_format = not programmable and project.video_device == "auto" and parallel_formats(root, list(orders))
+        worker_limit = 1 if programmable else min(4, max(1, (os.cpu_count() or 1) // (12 if dual_format else 6)))
 
         def render_one(fmt: str) -> dict:
             with build_step(progress, f"export:{fmt}"):
@@ -556,7 +626,8 @@ def run_build(root: Path, project_id: str, formats: list[str] | None = None, *,
                             config.setdefault("caption_band", (815, 1035))
                 return _render_format(work / fmt, staging / fmt, config, orders[fmt],
                                       scenes, audio, project, storyboard, plan, fmt, warnings, root, cache,
-                                      scene_workers=worker_limit, audio_seconds=audio_seconds, progress=progress)
+                                      scene_workers=worker_limit, audio_seconds=audio_seconds, progress=progress,
+                                      programmable=programmable, motion_revision=pinned)
 
         if dual_format:
             with ThreadPoolExecutor(max_workers=2) as exports:
@@ -564,6 +635,8 @@ def run_build(root: Path, project_id: str, formats: list[str] | None = None, *,
                 stages = {fmt: task.result() for fmt, task in pending.items()}
         else:
             stages = {fmt: render_one(fmt) for fmt in orders}
+        if pinned and revision(project_dir, project) != pinned:
+            raise ValueError("Programmable Motion inputs changed during rendering. Queue a fresh build.")
         output = build_root / "output" / plan["build_class"] / date.today().isoformat() / run_id
         output.parent.mkdir(parents=True, exist_ok=True)
         checkpoint()

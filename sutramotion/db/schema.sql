@@ -47,3 +47,13 @@ CREATE TABLE IF NOT EXISTS presenter_consent_audio (
     profile_id TEXT NOT NULL, version_id TEXT NOT NULL, asset TEXT NOT NULL,
     PRIMARY KEY(profile_id,version_id)
 );
+CREATE TABLE IF NOT EXISTS motion_channels (
+    id TEXT NOT NULL, version INTEGER NOT NULL, document TEXT NOT NULL, author_id INTEGER NOT NULL,
+    PRIMARY KEY (id, version)
+);
+CREATE TABLE IF NOT EXISTS motion_schedules (
+    id TEXT PRIMARY KEY, channel_id TEXT NOT NULL, channel_version INTEGER NOT NULL,
+    next_at TEXT NOT NULL, interval_minutes INTEGER NOT NULL, position INTEGER NOT NULL DEFAULT 0,
+    last_job TEXT, stopped INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY(channel_id,channel_version) REFERENCES motion_channels(id,version)
+);

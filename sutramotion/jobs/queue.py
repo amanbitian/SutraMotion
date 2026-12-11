@@ -46,6 +46,17 @@ class JobQueue:
             if cur.rowcount:
                 db.execute("INSERT INTO events(job_id,type,payload,created_at) VALUES(?,?,?,?)",(job_id,"job."+state,json.dumps({"job_id":job_id,"error":error}),now))
 
+    def pin_motion_revision(self, job_id: str, revision: str) -> str:
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT payload FROM jobs WHERE id=? AND state='running'", (job_id,)).fetchone()
+            if not row:
+                raise ValueError("The explainer job is no longer running")
+            payload = json.loads(row["payload"])
+            pinned = payload.setdefault("_motion_revision", revision)
+            db.execute("UPDATE jobs SET payload=? WHERE id=?", (json.dumps(payload), job_id))
+            return pinned
+
     def recover_interrupted(self) -> int:
         """Requeue jobs left running by the previous single worker instance."""
         now=datetime.now(timezone.utc).isoformat()

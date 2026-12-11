@@ -93,35 +93,52 @@ def render_scene(store: Store, folder: Path, episode_id: str, index: int,
     suffix = str(index) if variant == 1 else f"{index}-{variant}"
     image, video = f"scene-{suffix}.png", f"scene-{suffix}.mp4"
     width, height = CANVAS[channel.format]
+    motion_key = {}
+    if channel.animation != "existing":
+        from sutramotion.motion_engine import render as motion_render
+        from sutramotion.motion_engine.story import plan as story_plan
+
+        motion_key = {"animation": channel.animation, "motion_engine": motion_render.fingerprint()}
     key = stable_hash({"version": RENDER_VERSION, "scene": scene.model_dump(),
                        "cast": [cast[slug] for slug in scene.cast], "voice": voice["files"], "frames": frames,
                        "canvas": [width, height], "palette": channel.palette, "background": channel.background,
-                       "variant": variant,
+                       "variant": variant, **motion_key,
                        "checkpoint": os.environ.get("SUTRAMOTION_COMFYUI_CHECKPOINT") if channel.background == "comfyui" else None})
     saved = store.get(episode_id, f"render:{suffix}")
     if saved and saved["key"] == key and files_ok(folder, saved["files"]):
         return saved
     with TemporaryDirectory(prefix=".scene-", dir=folder) as scratch:
         staging = Path(scratch)
-        for attempt in range(1, 3):
+        attempt = 1
+        if channel.animation in {"existing", "hybrid"}:
+            for attempt in range(1, 3):
+                try:
+                    keyframe(store.root, channel, cast, scene, (width, height), staging / image, variant)
+                    break
+                except (RuntimeError, OSError):
+                    if attempt == 2:
+                        raise
+                    checkpoint()
+        if motion_key:
+            payload = story_plan(staging / image, channel, cast, scene, voice["timeline"], frames, (width, height))
             try:
-                keyframe(store.root, channel, cast, scene, (width, height), staging / image, variant)
-                break
-            except (RuntimeError, OSError):
-                if attempt == 2:
-                    raise
-                checkpoint()
-        # Oversample the input to avoid visible integer-pixel steps during the push-in.
-        amount = .07 if scene.framing == "close" else .045
-        zoom = (f"scale={width * 2}:{height * 2}:flags=bicubic,"
-                f"zoompan=z='1+{amount}*on/{frames}':x='iw/2-iw/zoom/2':"
-                f"y='ih/2-ih/zoom/2':d={frames}:s={width}x{height}:fps={FPS}")
-        run_ffmpeg(["-v", "error", "-filter_threads", "2", "-i", image, "-vf", zoom,
-                    "-frames:v", str(frames), "-c:v", "libx264", "-threads", "3",
-                    "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "19", video],
-                   cwd=staging, timeout=180)
+                qa = motion_render.render(payload, staging / video, {})
+            except (ValueError, RuntimeError) as exc:
+                raise JobRejected(f"Scene {index} animation failed: {exc}") from exc
+        else:
+            # Oversample the input to avoid visible integer-pixel steps during the push-in.
+            amount = .07 if scene.framing == "close" else .045
+            zoom = (f"scale={width * 2}:{height * 2}:flags=bicubic,"
+                    f"zoompan=z='1+{amount}*on/{frames}':x='iw/2-iw/zoom/2':"
+                    f"y='ih/2-ih/zoom/2':d={frames}:s={width}x{height}:fps={FPS}")
+            run_ffmpeg(["-v", "error", "-filter_threads", "2", "-i", image, "-vf", zoom,
+                        "-frames:v", str(frames), "-c:v", "libx264", "-threads", "3",
+                        "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "19", video],
+                       cwd=staging, timeout=180)
         result = {"key": key, "image": image, "video": video, "frames": frames,
                   "files": promote(staging, folder, [image, video]), "art_attempts": attempt}
+        if motion_key:
+            result["motion"] = qa
     store.put(episode_id, f"render:{suffix}", result)
     return result
 
@@ -202,6 +219,8 @@ def deliver(store: Store, folder: Path, episode_id: str, channel: Channel,
                     "findings": approved["findings"] + checks,
                     "sources": [item.model_dump(exclude={"quotation"}) for item in channel.evidence if item.id in used_claims]}
         manifest["sha256"] = {name: file_sha256(staging / name) for name in names.values() if name != names["manifest"]}
+        if channel.animation != "existing":
+            manifest["programmable_motion"] = {"mode":channel.animation, "scenes":[item["motion"] for item in renders]}
         (staging / names["manifest"]).write_text(dump(manifest), encoding="utf-8")
         files = promote(staging, folder, names.values())
     store.put(episode_id, "delivery", {"key": key, "files": files, "manifest": manifest})

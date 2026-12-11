@@ -32,7 +32,6 @@ class MediaBody(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     kind: Literal["image", "video", "recording", "audio"]
     data: str = Field(min_length=4, max_length=50_331_648)
-    consent: str = Field(default="", max_length=2000)
 
 
 class SaveBody(BaseModel):
@@ -118,17 +117,21 @@ def write_script(body: ScriptBody, user=Depends(producer), csrf=Depends(check_cs
 @router.get("/editor")
 def state(user=Depends(current_user)):
     import json
-    _, queue = context()
+    from sutramotion.services.presenter_composition import output_path
+
+    root, queue = context()
     with closing(queue.connect()) as db:
         adapters = [{"id": row[0], "voice": json.loads(row[1])["training"]["voice"], "name": "Voice adapter " + row[0][:8]}
                     for row in db.execute("SELECT id,payload FROM jobs WHERE kind='presenter_train' AND state='completed' ORDER BY finished_at DESC LIMIT 100")]
-        rows = db.execute("SELECT id, name, kind, consent<>'' AS authorized_photo FROM presenter_assets ORDER BY rowid DESC LIMIT 200")
+        rows = db.execute("SELECT id, name, kind FROM presenter_assets ORDER BY rowid DESC LIMIT 200")
         jobs = []
         for row in db.execute("""SELECT id,kind,payload,state,error FROM jobs
                     WHERE kind IN ('presenter_film','presenter_train') ORDER BY created_at DESC LIMIT 50"""):
             payload = json.loads(row[2])
             jobs.append({"job_id":row[0], "state":row[3], "error":row[4],
-                         "title":payload.get("film", {}).get("title", "Voice training"), "training":row[1] == "presenter_train"})
+                         "title":payload.get("film", {}).get("title", "Voice training"), "training":row[1] == "presenter_train",
+                         "qc":row[1] == "presenter_film" and row[3] == "completed"
+                         and output_path(root, row[0]).with_suffix(".qc.json").is_file()})
         return {"projects": editor.project_rows(db), "assets": [dict(row) for row in rows],
                 "adapters": adapters, "jobs": jobs}
 
@@ -140,7 +143,7 @@ def upload(body: MediaBody, user=Depends(producer), csrf=Depends(check_csrf)):
         data = base64.b64decode(body.data, validate=True)
         if not data or len(data) > 36 * 1024**2:
             raise ValueError("Media must be between 1 byte and 36 MB")
-        return editor.import_media(root, queue, data, body.name, body.kind, body.consent.strip(), user["id"])
+        return editor.import_media(root, queue, data, body.name, body.kind, user["id"])
     except (ValueError, binascii.Error) as exc:
         raise HTTPException(422, str(exc)) from exc
     except RuntimeError as exc:
@@ -233,7 +236,7 @@ def queue_training(body: Training, user=Depends(producer), csrf=Depends(check_cs
     from sutramotion.services.presenter_training import sample_path
     root, queue = context()
     try:
-        selected = versions(queue.db_path, body.voice, None)
+        selected = versions(body.voice, None)
         for sample in [*body.train, *body.validation]:
             sample_path(root, queue, sample.asset)
         job = queue.enqueue("presenter_training", [], {"training": body.model_dump(), **selected}, kind="presenter_train")

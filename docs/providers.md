@@ -11,7 +11,7 @@ The core app runs provider programs as subprocesses. Each model environment uses
 | WhisperX and local wav2vec2 | `.venv-align` | Forced alignment against the script. Select `whisperx` for a project in Settings. |
 | Proportional timing | Core environment | Default word timing and WhisperX fallback |
 
-Qwen3-TTS needs `ref.wav`, the exact transcript in `ref.txt`, and an authorization record in `consent.md` under `private/voices/<voice>`. The default voice directory is `presenter_v1`. The package and local weights passed CPU smoke tests with synthetic references. Production releases require current accepted takes, approved facts, a populated private denylist, and the configured approved rig.
+Qwen3-TTS reads `ref.wav` and its exact transcript from `ref.txt` under `private/voices/<voice>`. The default voice directory is `presenter_v1`. The package and local weights passed CPU smoke tests with synthetic references. Production releases require current accepted takes, approved facts, a populated private denylist, and the configured approved rig.
 
 WhisperX uses a local `wav2vec2-base-960h` checkpoint and NLTK `punkt_tab` data. Set `SUTRAMOTION_NLTK_DATA` to override the default private path `~/.local/share/sutramotion/nltk`. The downloaded faster-whisper checkpoint is present for transcription workloads. Current word alignment uses the known script and wav2vec2.
 

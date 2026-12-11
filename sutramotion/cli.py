@@ -143,6 +143,12 @@ def worker() -> None:
                 stories.schedule_due()
             except (OSError, ValueError) as exc:
                 typer.echo(f"Story Studio schedule check failed: {exc}", err=True)
+            from sutramotion.motion_engine.production import tick
+
+            try:
+                tick(queue)
+            except (OSError, ValueError) as exc:
+                typer.echo(f"Motion schedule check failed: {exc}", err=True)
 
     def handle(job):
         import json
@@ -204,7 +210,7 @@ def worker() -> None:
         from functools import partial
 
         run_build(ROOT,job["project_id"],json.loads(job["formats"]),db_path=DB,
-                  progress=partial(queue.node_state, job["id"]),**scope)
+                  progress=partial(queue.node_state, job["id"]),motion_revision=payload.get("motion_revision", ""),**scope)
     stop = Event()
     import sys
 
@@ -279,6 +285,15 @@ def draft(project: str, topic: str = typer.Option(...,"--topic"), scenes: int = 
         print(f"Saved draft with {len(result['storyboard']['scenes'])} scenes to {target / 'storyboard.draft.yaml'}")
     except (FileNotFoundError, ValueError, RuntimeError) as exc:
         raise typer.BadParameter(str(exc)) from exc
+@app.command("motion-styles")
+def motion_styles() -> None:
+    """List Programmable Motion style IDs and versions."""
+    from sutramotion.motion_engine.registry import styles
+
+    for style in styles().values():
+        typer.echo(f"{style.id} {style.version}  {style.name}")
+
+
 @app.command()
 def explainer(
     idea: str, style: str = "swiss", seconds: int = 30, format: str = "youtube",
@@ -286,13 +301,15 @@ def explainer(
     character: bool = True, reuse_style: str | None = None, style_name: str = "",
     plan: Path | None = None, script: Path | None = None, photo: Path | None = None, music: Path | None = None,
     style_reference: Path | None = None, footage: Path | None = None, screen: Path | None = None,
-    foreground: bool = False,
+    foreground: bool = False, motion_style: str | None = None, motion_device: str = "cpu",
 ) -> None:
     """Create and render an animated explainer or a consistently styled series."""
     import base64
     import json
 
     from sutramotion.api.app import DB, ROOT
+    from sutramotion.motion_engine.contracts import Direction, Manifest, StyleRef
+    from sutramotion.motion_engine.registry import resolve
     from sutramotion.services.builds import enqueue, run_build
     from sutramotion.services.explainers import Brief, CutFilm, FilmPlan, create
     from sutramotion.services.footage import MEDIA_LIMIT
@@ -305,8 +322,13 @@ def explainer(
         return base64.b64encode(path.read_bytes()).decode("ascii")
 
     try:
+        motion = None
+        if motion_style:
+            direction = Direction(style=StyleRef(id=motion_style))
+            resolve(direction)
+            motion = Manifest(direction=direction, device=motion_device)
         brief = Brief(idea=idea, script=script.read_text(encoding="utf-8-sig") if script else None,
-                      style={"preset": style}, seconds=seconds, format=format,
+                      style={"preset": style}, seconds=seconds, format=format, motion=motion,
                       episodes=episodes, voice=voice, audio=sound, character=character,
                       reuse_style=reuse_style, style_name=style_name, photo=asset(photo),
                       music=asset(music), style_reference=asset(style_reference), footage=asset(footage, MEDIA_LIMIT),

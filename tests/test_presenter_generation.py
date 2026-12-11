@@ -1,22 +1,14 @@
-import sqlite3
-
 import pytest
 
 from sutramotion.jobs.queue import JobQueue
 from sutramotion.services import presenter_generation
 
 
-def test_generation_requires_both_profile_consents(tmp_path, monkeypatch):
-    queue = JobQueue(tmp_path / "jobs.db")
+def test_generation_pins_profile_versions_without_consent(monkeypatch):
+    monkeypatch.setenv("SUTRAMOTION_REQUIRE_CONSENT", "1")
     monkeypatch.setattr(presenter_generation, "voice_reference", lambda *_: {"version_id": "voice-v1"})
     monkeypatch.setattr(presenter_generation, "presenter_reference", lambda *_: {"version_id": "face-v1"})
-    with sqlite3.connect(queue.db_path) as db:
-        db.execute("INSERT INTO presenter_consents VALUES (?,?,?,?,?,?)", ("v", "voice-v1", "Voice", "I consent", 1, "today"))
-    with pytest.raises(ValueError, match="voice and presenter"):
-        presenter_generation.versions(queue.db_path, "v", "p")
-    with sqlite3.connect(queue.db_path) as db:
-        db.execute("INSERT INTO presenter_consents VALUES (?,?,?,?,?,?)", ("p", "face-v1", "Face", "I consent", 1, "today"))
-    assert presenter_generation.versions(queue.db_path, "v", "p") == {"voice_version": "voice-v1", "presenter_version": "face-v1"}
+    assert presenter_generation.versions("v", "p") == {"voice_version": "voice-v1", "presenter_version": "face-v1"}
 
 
 def test_generation_rejects_changed_profile_before_model_runs(tmp_path, monkeypatch):

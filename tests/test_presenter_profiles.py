@@ -18,7 +18,7 @@ def test_catalogue_reads_active_versions_without_modifying_source(tmp_path):
     result = profiles(path)
     assert len(result) == 1
     assert result[0]["version"] == 2
-    assert result[0]["consent"] == "not recorded in SutraMotion"
+    assert "consent" not in result[0]
     assert path.read_bytes() == before
 
 

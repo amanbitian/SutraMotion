@@ -21,3 +21,6 @@ sutramotion = "sutramotion.cli:app"
 
 [tool.setuptools.packages.find]
 include = ["sutramotion*"]
+
+[tool.setuptools.package-data]
+"sutramotion.motion_engine" = ["styles.json", "scene.js", "story.js", "render.cjs", "physics.cjs", "package.json", "package-lock.json"]

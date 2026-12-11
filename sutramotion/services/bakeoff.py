@@ -44,7 +44,7 @@ def bakeoff(root: Path, providers: list[str], *, project: Path | None = None) ->
                     (kokoro if provider == "kokoro" else espeak).synthesize(text, audio)
                 elif provider == "qwen3tts":
                     if project is None:
-                        raise ValueError("Qwen3-TTS bake-off needs --project and an authorized reference")
+                        raise ValueError("Qwen3-TTS bake-off needs --project and a voice reference")
                     qwen.synthesize(project, text, audio, {})
                 elif provider == "recorded":
                     if project is None:

@@ -63,6 +63,7 @@ class Channel(Strict):
     format: Literal["youtube", "reel"] = "reel"
     palette: Literal["dusk", "daylight", "moonlight"] = "dusk"
     background: Literal["illustrated", "comfyui"] = "illustrated"
+    animation: Literal["existing", "procedural", "pixel", "hybrid"] = "existing"
     audio: Literal["kokoro", "silent"] = "kokoro"
     verify_speech: bool = False
     review_visuals: bool = False
@@ -89,6 +90,8 @@ class Channel(Strict):
             raise ValueError("Choose educational mode to attach evidence")
         if self.audio == "silent" and self.verify_speech:
             raise ValueError("Speech verification requires narrated audio")
+        if self.animation in {"procedural", "pixel"} and self.background != "illustrated":
+            raise ValueError("Procedural and Pixel Stories use the illustrated sets. Choose Hybrid for ComfyUI scenery.")
         required = [" ".join(words(text)) for text in self.required_phrases]
         forbidden = [" ".join(words(text)) for text in self.forbidden_phrases]
         if "" in required or "" in forbidden:

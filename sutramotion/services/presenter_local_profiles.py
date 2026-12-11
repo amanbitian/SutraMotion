@@ -43,7 +43,7 @@ def catalogue(db: sqlite3.Connection) -> list[dict]:
         FROM presenter_profile_versions p WHERE p.number=(SELECT max(number) FROM presenter_profile_versions WHERE id=p.id)
         ORDER BY p.created_at DESC""")
     return [{"id":row[0], "kind":row[1], "name":row[2], "active_version":row[3], "version":row[4],
-             "created":row[5], "asset":row[6], "settings":json.loads(row[7]), "consent":"not recorded in SutraMotion",
+             "created":row[5], "asset":row[6], "settings":json.loads(row[7]),
              "local":True} for row in rows]
 
 

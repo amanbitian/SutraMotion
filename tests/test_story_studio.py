@@ -254,3 +254,37 @@ def test_real_media_checkpoints_and_restart_reuse(studio, monkeypatch):
     assert 12 <= delivery["manifest"]["duration_seconds"] <= 20
     captions = " ".join((studio.directory(episode_id) / "captions.vtt").read_text(encoding="utf-8").split())
     assert "The lantern went dark" in captions and "light the path home." in captions
+
+
+@pytest.mark.provider
+@pytest.mark.parametrize("mode", ["procedural", "pixel", "hybrid"])
+def test_programmable_story_render_preserves_dialogue_timing(studio, monkeypatch, mode):
+    from pathlib import Path
+
+    runtime = Path(__file__).parents[1] / "sutramotion"
+    if not shutil.which("node") or not (runtime / "nodes/three_film/node_modules/playwright-core").is_dir():
+        pytest.skip("Requires the local browser rendering dependencies")
+    from sutramotion.media.ffmpeg import _binary
+
+    try:
+        _binary("ffprobe")
+    except RuntimeError:
+        pytest.skip("Requires FFprobe")
+    profile = channel(animation=mode)
+    episode = queue_one(studio, profile)
+    episode_id = episode["id"]
+    folder = studio.directory(episode_id)
+    monkeypatch.setitem(pipeline.CANVAS, "youtube", (640, 360))
+    approve_model(monkeypatch)
+    step(studio)
+    assert studio.episode(episode_id)["state"] == "completed"
+    voice = studio.get(episode_id, "voice:1")
+    video = studio.get(episode_id, "render:1")
+    delivery = studio.get(episode_id, "delivery")
+    assert video["motion"]["storyMode"] == mode and video["motion"]["deterministicSeek"]
+    assert video["motion"]["cueFrames"] == [voice["timeline"]["segments"][0]["start"]]
+    assert video["motion"]["actors"] == (0 if mode == "hybrid" else 1)
+    assert delivery["manifest"]["programmable_motion"]["mode"] == mode
+    assert pipeline.files_ok(folder, delivery["files"])
+    captions = " ".join((folder / "captions.vtt").read_text(encoding="utf-8").split())
+    assert "The lantern went dark" in captions

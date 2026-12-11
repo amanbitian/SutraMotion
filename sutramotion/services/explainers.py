@@ -30,6 +30,7 @@ from sutramotion.media.ffmpeg import run_ffmpeg
 from sutramotion.jobs.queue import JobQueue
 from sutramotion.jobs.worker import stage
 from sutramotion.models.base import Strict
+from sutramotion.motion_engine.contracts import Manifest
 from sutramotion.models.motion_style import STYLES, MotionStyle
 from sutramotion.models.project import Project, ProviderRef
 from sutramotion.models.storyboard import (
@@ -67,6 +68,7 @@ class Brief(Strict):
     seconds: int = Field(default=30, ge=12, le=LONGEST_SECONDS)
     format: Literal["youtube", "reel", "both"] = "youtube"
     renderer: Literal["classic", "threejs"] = "classic"
+    motion: Manifest | None = None
     style: MotionStyle = MotionStyle()
     reuse_style: str | None = Field(default=None, pattern=r"^[a-z0-9_]{1,64}$")
     style_name: str = Field(default="", max_length=64)
@@ -400,6 +402,8 @@ def check_length(brief: Brief) -> None:
 def create(root: Path, brief: Brief, plan: FilmPlan | CutFilm | None = None, *, series: str | None = None,
            progress: Callable[[float], None] | None = None) -> list[dict]:
     check_length(brief)
+    if brief.motion and brief.motion.enabled and brief.footage:
+        raise ValueError("Programmable Motion requires an authored narration or explainer idea")
     root = root.resolve()
     parent = root / "projects"
     imported = brief.script is not None
@@ -699,12 +703,19 @@ def create(root: Path, brief: Brief, plan: FilmPlan | CutFilm | None = None, *, 
                 target = Path(temp.name)
                 save_yaml(target / "project.yaml", {**document, "id": project_id, "title": title})
                 save_yaml(target / "storyboard.yaml", story.model_dump(mode="json", by_alias=True, exclude_none=True))
+                if brief.motion and brief.motion.enabled:
+                    from sutramotion.motion_engine.registry import read_manifest
+
+                    (target / "motion").mkdir()
+                    save_yaml(target / "motion/manifest.yaml", brief.motion.model_dump(mode="json"))
+                    read_manifest(target)
                 meta = {"series": series, "episode": index, "episodes": brief.episodes, "title": title,
                         "style": style.model_dump(exclude_none=True), "style_name": brief.style_name.strip(),
                         "formats": formats, "source": "pasted_script" if imported else (
                             "authored" if plan is not None else "local_model"
                         ),
-                        "footage": bool(transcript), "renderer": document["explainer_renderer"]}
+                        "footage": bool(transcript), "renderer": (
+                            "programmable" if brief.motion and brief.motion.enabled else document["explainer_renderer"])}
                 (target / "explainer.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
                 if imported:
                     (target / "script.txt").write_text(brief.script, encoding="utf-8")
@@ -822,7 +833,11 @@ def queue_local_film(queue: JobQueue, brief: Brief) -> dict:
 def run_local_film(root: Path, queue: JobQueue, job: dict) -> None:
     from sutramotion.services.builds import run_build
 
-    brief = Brief.model_validate_json(job["payload"])
+    payload = json.loads(job["payload"])
+    payload.pop("_motion_channel", None)
+    narration_rules = payload.pop("_motion_narration_rules", None)
+    motion_revision = payload.pop("_motion_revision", None)
+    brief = Brief.model_validate(payload)
     project_id = job["project_id"]
     with stage(queue, job["id"], "Plan narration and scenes"):
         try:
@@ -830,6 +845,19 @@ def run_local_film(root: Path, queue: JobQueue, job: dict) -> None:
         except FileNotFoundError:
             create(root, brief, series=project_id.split("_")[1],
                    progress=partial(queue.node_progress, job["id"], "Plan narration and scenes"))
+        if narration_rules:
+            from sutramotion.motion_engine.production import enforce_narration
+
+            enforce_narration(rooted_project(root, project_id), **narration_rules)
     if brief.render_now:
+        from sutramotion.motion_engine.revisions import revision
+
+        if brief.motion and brief.motion.enabled and motion_revision is None:
+            pinned = revision(rooted_project(root, project_id))
+            if pinned is None:
+                raise ValueError("The queued explainer's motion settings are missing or disabled")
+            motion_revision = queue.pin_motion_revision(job["id"], pinned)
+        elif motion_revision is None:
+            motion_revision = ""
         run_build(root, project_id, json.loads(job["formats"]), preview=True, db_path=queue.db_path,
-                  progress=partial(queue.node_state, job["id"]))
+                  progress=partial(queue.node_state, job["id"]), motion_revision=motion_revision)

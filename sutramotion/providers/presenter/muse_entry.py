@@ -46,6 +46,10 @@ def get_landmark_and_bbox(image_paths, _shift=0):
 
 
 if __name__ == '__main__':
+    # Python puts this script's folder first on the path, and SutraMotion's own musetalk.py lives there,
+    # which would hide the MuseTalk repository's `musetalk` package. Drop that folder before importing it.
+    here = Path(__file__).resolve().parent
+    sys.path[:] = [entry for entry in sys.path if not entry or Path(entry).resolve() != here]
     sys.path.insert(0, str(Path.cwd()))
     if '--gpu_id' in sys.argv:
         import torch

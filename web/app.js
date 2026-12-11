@@ -37,7 +37,7 @@ function ideaBoard(){const cols=[['inbox','Inbox'],['developing','Developing'],[
 function projects(){return `${heading('Projects','Make the story.','Keep your script, facts, voice, and two output formats together.',button('＋ Create project','create-project','btn primary'))}<div class="grid two">${card('SutraMotion · Stories in Motion',`<div class="project-row"><div class="project-mark">✧</div><div class="grow"><strong>85-second explainer</strong><small>6 scenes · YouTube 16:9 · Reels 9:16</small><div class="progress"><i style="width:28%"></i></div></div><span class="pill">DRAFT</span></div><div class="timeline"><div class="timeline-track"></div><div class="timeline-labels"><span>Title</span><span>Scale</span><span>Tokens</span><span>Architecture</span><span>Training</span><span>Roadmap</span></div></div><p class="subtle">Build estimate appears after a verified plan and cache history exist.</p>${button('Edit storyboard →','Storyboard','btn primary')}`)}${card('Build setup',`<div class="needs"><div class="need"><i>1</i><span>Fact snapshot<small>Draft values; release blocked</small></span></div><div class="need"><i>2</i><span>Voice provider<small>Kokoro draft fallback selected in spec</small></span></div><div class="need"><i>3</i><span>Presenter rig<small>Placeholder, unapproved</small></span></div></div><p>${button('Review facts','Facts','btn')} ${button('Voice Lab','Voice Lab','btn')}</p>`)}</div><div style="height:16px"></div>${card('Storyboard scenes',`<table class="table"><thead><tr><th>Scene</th><th>Template</th><th>Voice</th><th>State</th></tr></thead><tbody>${[['01 · Introduction','TitleCard','Full','Needs facts'],['02 · Why small?','ModelScale','Corner','Needs facts'],['03 · Text to tokens','Tokenization','Off','Draft'],['04 · Architecture','TransformerStack','Off','Draft'],['05 · Training','TrainingLoop','Corner','Draft'],['06 · What’s next','Roadmap','Full','Planned']].map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`)}`}
 function storyboard(){const yaml=`scenes:\n  - id: architecture_01\n    title: Inside the architecture\n    template: TransformerStack\n    avatar:\n      mode: off\n    segments:\n      - id: s1\n        text: "Vectors flow through {{architecture.layer_count}} transformer layers."\n        cue: reveal_stack\n        tense: implemented\n      - id: s2\n        text: "Some layers use local attention; others look across the sequence."\n        cue: highlight_local\n        tense: concept\n      - id: s3\n        text: "Information can travel far through global attention."\n        cue: highlight_global\n        tense: concept\n    params:\n      total_layers: 30\n      local_layers: 24\n      global_layers: 6`;
 return `${heading('Script room','Shape the storyboard.','Edit scenes in YAML, bind claims to approved facts, and check the script before building.',button('Check script','check-script','btn')+button('Save storyboard','save-storyboard','btn primary'))}<div class="grid two">${card('Storyboard YAML',`<textarea class="field field-area" id="yaml-editor">${esc(store.get('yaml',yaml))}</textarea><div class="subtle" style="margin-top:9px">Word budget · 72 / 212 target words · Storyboard draft is saved locally.</div>`)}<div class="grid">${card('Live lint',`<div class="needs"><div class="need"><i>!</i><span>Draft fact blocks release rendering.<small>architecture.layer_count · status: draft</small></span></div><div class="need"><i>✓</i><span>Required cue names are present.<small>reveal_stack → highlight_local → highlight_global</small></span></div><div class="need"><i>!</i><span>Fact evidence needs checkpoint verification.<small>Release remains disabled</small></span></div></div>`)}${card('Reel cut',`<p class="subtle">A hook + architecture scene + end card. Choose a hook variant after rendered previews are available.</p><div class="idea-card"><strong>Hook A</strong><p>“I trained my own language model. Here’s what’s inside.”</p></div><div class="idea-card"><strong>Hook B</strong><p>“What happens inside a language model?”</p></div>${button('Compare variants','preview','btn')}`)}</div></div>`}
-function voice(){return `${heading('Voice lab','Find the right voice.','Compare takes, keep accepted narration pinned, and preview the pronunciation lexicon.',button('＋ Generate take','generate-take','btn primary'))}<div class="grid two">${card('Narration takes',`<table class="table"><thead><tr><th>Scene</th><th>Provider</th><th>Take</th><th>Status</th><th></th></tr></thead><tbody><tr><td>Architecture</td><td>kokoro</td><td>—</td><td><span class="pill gray">Not generated</span></td><td>${button('Generate','generate-take','btn')}</td></tr><tr><td>Introduction</td><td>kokoro</td><td>—</td><td><span class="pill gray">Not generated</span></td><td>${button('Generate','generate-take','btn')}</td></tr></tbody></table><p class="subtle">Takes generated with placeholder voices are draft-only. Voice cloning stays unavailable until training and consent setup are complete.</p>`)}${card('Pronunciation lexicon',`<div class="form-row"><input class="field" placeholder="Token (e.g. SwiGLU)"><input class="field" placeholder="Spoken as"></div><p class="subtle">Applied to narration only; captions preserve the written form.</p>${button('Preview pronunciation','preview-lexicon','btn')}`)}${card('Blind bake-off',`<p class="subtle">Bake-off providers and reference audio are not configured. Qwen3-TTS and GPU benchmarks are intentionally paused during training.</p>${button('Configure later','later','btn ghost')}`)}</div>`}
+function voice(){return `${heading('Voice lab','Find the right voice.','Compare takes, keep accepted narration pinned, and preview the pronunciation lexicon.',button('＋ Generate take','generate-take','btn primary'))}<div class="grid two">${card('Narration takes',`<table class="table"><thead><tr><th>Scene</th><th>Provider</th><th>Take</th><th>Status</th><th></th></tr></thead><tbody><tr><td>Architecture</td><td>kokoro</td><td>—</td><td><span class="pill gray">Not generated</span></td><td>${button('Generate','generate-take','btn')}</td></tr><tr><td>Introduction</td><td>kokoro</td><td>—</td><td><span class="pill gray">Not generated</span></td><td>${button('Generate','generate-take','btn')}</td></tr></tbody></table><p class="subtle">Takes generated with placeholder voices are draft-only. Open Voice Cloning in Presenter Studio to create or train a voice profile.</p>`)}${card('Pronunciation lexicon',`<div class="form-row"><input class="field" placeholder="Token (e.g. SwiGLU)"><input class="field" placeholder="Spoken as"></div><p class="subtle">Applied to narration only; captions preserve the written form.</p>${button('Preview pronunciation','preview-lexicon','btn')}`)}${card('Blind bake-off',`<p class="subtle">Bake-off providers and reference audio are not configured. Qwen3-TTS and GPU benchmarks are intentionally paused during training.</p>${button('Configure later','later','btn ghost')}`)}</div>`}
 function preview(){return `${heading('Preview','Check the composition.','Review safe zones, caption placement, and scene cues before rendering.',button('YouTube 16:9','format-wide','btn')+button('Reel 9:16','format-tall','btn')+button('Build preview','build','btn primary'))}<div class="grid two"><div class="card"><div class="player ${state.portrait?'portrait':''}"><span class="player-label">${state.portrait?'REEL · 9:16':'YOUTUBE · 16:9'} · SAFE AREA</span><button class="play" data-action="play">▶</button><span class="player-caption">${state.portrait?'Global attention connects the sequence.':'Inside the architecture'}</span></div></div><div class="grid">${card('Cue timeline',`<div class="timeline"><div class="timeline-track"></div><div class="timeline-labels"><span>Reveal stack · 5.4 s</span><span>Local · 5.1 s</span><span>Global · 8.6 s</span></div></div><p class="subtle">Visual preview is a layout mock until the render pipeline is configured.</p>`)}${card('Format zones',`<div class="needs"><div class="need"><i>▰</i><span>Content box<small>Safe area with avatar space reserved</small></span></div><div class="need"><i>▰</i><span>Caption band<small>Portrait captions between 1150–1450 px</small></span></div><div class="need"><i>▰</i><span>Avatar band<small>Portrait presenter between 1450–1670 px</small></span></div></div>`)}</div></div>`}
 function review(){return `${heading('Review','A clear frame. A clear decision.','Step through the cut, pin comments to moments, and approve only a release-ready bundle.',`<span class="pill gray">No bundle yet</span>`)}<div class="grid two"><div class="card"><div class="player ${state.portrait?'portrait':''}"><span class="player-label">FRAME ${String(state.frame).padStart(5,'0')} · DRAFT PREVIEW</span><button class="play" data-action="play">▶</button><span class="player-caption">No rendered video yet</span></div><div class="timeline-labels" style="margin-top:12px"><span>00:00:00:${state.frame}</span><span>00:00:24:00</span></div></div><div class="grid">${card('Frame controls',`<div class="stepper">${button('− 10f','step:-10')}${button('←','step:-1')}${button('Play / pause','play')}${button('→','step:1')}${button('+ 10f','step:10')}<span class="pill">${state.frame} / 720</span></div><p class="subtle">Keyboard: ←/→ frame · J/K/L playback. Approval requires a played-through release bundle.</p>`)}${card('Review comments',`<textarea id="comment" class="field" placeholder="Add a note on this frame…" rows="3"></textarea><p>${button('Pin comment to frame','comment','btn primary')}</p><div id="comments">${store.get('comments',[]).map(c=>`<div class="idea-card"><strong>Frame ${c.frame}</strong><p>${esc(c.text)}</p></div>`).join('')||'<div class="empty">Comments will appear here.</div>'}</div>${button('Approve bundle','approve','btn')}`)}</div></div>`}
 function queue(){return `${heading('Production queue','Keep the work visible.','Track each stage and see why a render is waiting.',button('Refresh','refresh','btn'))}<div class="grid two">${card('Current jobs',`<div class="empty">No render jobs are running.</div><p class="subtle">The background worker is not started; media work stays out of the web process.</p>`)}${card('GPU lane status',`<div class="lane"><i class="gpu-dot"></i><div class="grow"><b>R9700 · TTS / align</b><small>Training active · lease service untouched</small></div><em>PAUSED</em></div><div class="lane"><i class="gpu-dot"></i><div class="grow"><b>9070 XT · draft / critic</b><small>Device discovery has not been requested</small></div><em>PAUSED</em></div><div class="training-note"><b>Training protection</b>SutraMotion does not inspect, claim, lease, or launch GPU workers in this build.</div>`)}${card('Build history',`<div class="empty">Build duration estimates appear after completed jobs create cache history.</div>`)}</div>`}
@@ -119,6 +119,95 @@ async function saveFilmStory(story) {
     return route;
 }
 
+function motionControls(prefix, direction = {}) {
+    const select = (name, title, entries, selected) => `<label>${title}<select class="field" name="${prefix}_${name}">
+        ${entries.map(([value, label]) => `<option value="${esc(value)}" ${value === selected ? 'selected' : ''}>${esc(label)}</option>`).join('')}
+    </select></label>`;
+    const designs = (state.motionStyles || []).map(style => [style.id, style.name]);
+    return `${select('style','Motion style',[['auto','Automatically select a style'], ...designs],direction.style?.id || 'auto')}
+        <div class="form-row">
+        ${select('effects','Effects',[['none','None'],['sparks','Sparks'],['paper','Paper particles'],['dust','Dust'],['scanlines','Scanlines']],direction.effects || 'none')}
+        ${select('camera','Camera',[['still','Still'],['push','Slow push'],['drift','Drift']],direction.camera || 'still')}
+        ${select('transition','Transition',[['reveal','Reveal'],['cut','Cut']],direction.transition || 'reveal')}
+        ${select('solver','Physics engine',[['procedural','Procedural'],['rapier','Rapier rigid bodies']],direction.solver || 'procedural')}
+        <label>Intensity <input class="field" type="number" name="${prefix}_intensity" min="0" max="1" step=".05" value="${direction.intensity ?? .65}"></label>
+        <label>Complexity <input class="field" type="number" name="${prefix}_complexity" min="1" max="5" value="${direction.complexity ?? 3}"></label>
+        <label>Pacing <input class="field" type="number" name="${prefix}_pace" min=".5" max="2" step=".1" value="${direction.pace ?? 1}"></label>
+        <label>Physics <input class="field" type="number" name="${prefix}_physics" min="0" max="1" step=".05" value="${direction.physics ?? .5}"></label>
+        </div>`;
+}
+
+function motionDirection(fields, prefix) {
+    const read = key => fields.get(prefix + '_' + key);
+    const style = state.motionStyles?.find(item => item.id === read('style'));
+    return {style:{id:read('style') || 'auto', version:style?.version || '1.0.0'},
+        effects:read('effects'), camera:read('camera'), transition:read('transition'), solver:read('solver'),
+        intensity:Number(read('intensity')), complexity:Number(read('complexity')),
+        pace:Number(read('pace')), physics:Number(read('physics'))};
+}
+
+function motionProjectForm(selected) {
+    const scenes = state.filmStoryboard?.scenes.filter(scene => scene.template === 'Explainer') || [];
+    if (!scenes.length) return '';
+    const manifest = state.filmMotion?.manifest;
+    const scene = scenes.find(item => item.id === state.motionScene) || scenes[0];
+    const direction = manifest?.overrides?.[scene.id]?.direction || manifest?.direction;
+    const currentPlan = manifest?.overrides?.[scene.id]?.plan;
+    return `<details ${manifest ? 'open' : ''}><summary>Programmable Motion settings</summary>
+        <form id="motion-project" data-project="${esc(selected.id)}">
+            <label><input type="checkbox" name="enabled" ${manifest ? 'checked' : ''}> Enable Programmable Motion</label>
+            <label>Scene <select name="scene" class="field">${scenes.map(item => `<option value="${esc(item.id)}"
+                ${item.id === scene.id ? 'selected' : ''}>${esc(item.title)}</option>`).join('')}</select></label>
+            ${motionControls('motion', direction)}
+            <label><input type="checkbox" name="scene_only" ${manifest?.overrides?.[scene.id]?.direction ? 'checked' : ''}> Apply style settings to this scene only</label>
+            <label>Sprite asset ID <input class="field" name="sprite" pattern="[a-z][a-z0-9_]{0,47}" value="${esc(manifest?.overrides?.[scene.id]?.sprite || '')}"></label>
+            <label>Sprite narration cue <select class="field" name="sprite_cue"><option value="">First spoken beat</option>
+                ${[...new Set(scene.segments.map(segment => segment.cue))].map(cue =>
+                    `<option value="${esc(cue)}" ${cue === manifest?.overrides?.[scene.id]?.sprite_cue ? 'selected' : ''}>${esc(cue)}</option>`).join('')}</select></label>
+            <label>Render device <select name="motion_device" class="field"><option value="cpu">CPU only</option>
+                <option value="auto" ${manifest?.device === 'auto' ? 'selected' : ''}>Browser automatic</option></select></label>
+            <label><input type="checkbox" name="motion_review" ${manifest?.visual_review ? 'checked' : ''}> Require local vision review</label>
+            <label>Animation direction <input class="field" name="instruction" maxlength="1000" placeholder="Show the signal states as a sequence"></label>
+            ${currentPlan ? `<p>Current scene plan: ${esc(currentPlan.component)} · ${esc(currentPlan.labels.join(', '))}</p>` : ''}
+            <div class="actions"><button class="btn" value="save">Save settings</button>
+                <button class="btn" value="direct">Draft motion plan</button>
+                <button class="btn primary" value="preview">Save and preview scene</button></div>
+            <p role="status"></p>
+        </form>
+        </details>`;
+}
+
+function motionProduction() {
+    const data = state.motionProduction;
+    if (!data) return '';
+    return card('Scheduled motion drafts', `<details><summary>Channel profiles and schedules</summary>
+        <form id="motion-channel">
+            <label>Channel ID <input class="field" name="channel" pattern="[a-z][a-z0-9_]{0,47}" placeholder="science_explainers" required></label>
+            <label>Audience <input class="field" name="audience" maxlength="200" required></label>
+            <label>Editorial direction <textarea class="field" name="instructions" maxlength="800"></textarea></label>
+            <label>Required narration phrases, one per line <textarea class="field" name="required_phrases" maxlength="800"></textarea></label>
+            <label>Forbidden narration phrases, one per line <textarea class="field" name="forbidden_phrases" maxlength="800"></textarea></label>
+            <label>Topic backlog, one topic per line <textarea class="field" name="topics" maxlength="2400" required></textarea></label>
+            ${data.suggestions?.length ? `<label>Ready ideas <select class="field" name="topic_suggestion">
+                <option value="">Select an idea to add</option>${data.suggestions.map(item =>
+                    `<option value="${esc(item.title)}">${esc(item.title)}</option>`).join('')}</select></label>` : ''}
+            <label>Format <select class="field" name="format"><option value="youtube">YouTube</option><option value="reel">Reel</option></select></label>
+            <label>Target seconds <input class="field" name="seconds" type="number" min="12" max="180" value="30"></label>
+            ${motionControls('channel')}
+            <button class="btn">Save channel version</button>
+        </form>
+        <form id="motion-schedule">
+            <label>Channel version <select class="field" name="channel" required>
+                <option value="">Select a saved profile</option>${data.channels.map(item =>
+                    `<option value="${esc(item.id)}:${item.version}">${esc(item.id)} · v${item.version}</option>`).join('')}</select></label>
+            <label>Minutes between drafts <input class="field" type="number" name="interval" min="10" max="10080" value="1440"></label>
+            <button class="btn">Start draft schedule</button>
+        </form>
+        ${data.schedules.map(item => `<p>${esc(item.channel_id)} · v${item.channel_version} · ${item.position} queued
+            ${item.stopped ? ' · stopped' : `<button class="btn" type="button" data-motion-stop="${esc(item.id)}">Stop schedule</button>`}</p>`).join('')}
+    </details>`);
+}
+
 function explainerWorkspace(producer) {
     const catalog = state.filmCatalog;
     const selected = catalog?.projects.find(item => item.id === state.filmId);
@@ -140,7 +229,7 @@ function explainerWorkspace(producer) {
             · ${selected.episodes > 1 ? 'Episode ' + selected.episode + ' of ' + selected.episodes : 'Standalone film'}</p>
         ${selected.footage ? '<p class="subtle">Edited from original footage</p>' : ''}
         ${selected.source === 'pasted_script' ? '<p class="subtle">Created from your script</p>' : ''}
-        <p class="subtle">Video route · ${selected.renderer === 'threejs' ? 'Three.js animated workflow' : 'Classic SutraMotion'}</p>
+        <p class="subtle">Video route · ${state.filmMotion?.manifest ? 'Programmable Motion' : selected.renderer === 'threejs' ? 'Three.js animated workflow' : 'Classic SutraMotion'}</p>
         ${status ? `<div id="film-status" role="status">${jobStatus(status)}</div>` : tokenLine(selected.tokens)}
         ${film ? `<label>Watch a draft<select id="film-bundle" class="field">${state.filmBundles.map(item => `
             <option value="${esc(item.id)}" ${item.id === film.id ? 'selected' : ''}>${item.scene_preview ? 'Scene preview' : 'Full draft'}
@@ -158,6 +247,7 @@ function explainerWorkspace(producer) {
         ${film?.warnings?.length ? `<details><summary>Render notes</summary><ul>${film.warnings.map(note =>
             `<li>${esc(note)}</li>`).join('')}</ul></details>` : ''}
         ${filmEditor(state.filmStoryboard, producer, selected.footage)}
+        ${producer && !selected.footage ? motionProjectForm(selected) : ''}
         ${producer && state.filmStoryboard?.scenes?.length ? `
         <form id="film-revise">
             <label>Scene<select class="field" name="scene">${state.filmStoryboard.scenes.map(scene =>
@@ -182,7 +272,19 @@ function explainerWorkspace(producer) {
                 <span><strong>Three.js animated workflow</strong><small>Three-dimensional animated visuals, with SutraMotion narration and captions.</small></span></label>
             <label class="film-style"><input type="radio" name="renderer" value="classic">
                 <span><strong>Classic SutraMotion</strong><small>Storyboard, captions, and video from the existing renderer.</small></span></label>
+            <label class="film-style"><input type="radio" name="renderer" value="programmable">
+                <span><strong>Programmable Motion</strong><small>Motion styles and narration cues.</small></span></label>
         </div></fieldset>
+        <fieldset id="film-motion-settings" hidden disabled><legend>Motion style gallery</legend>
+            <div class="film-styles">${(state.motionStyles || []).map(style => `<button type="button" class="film-style motion-sample"
+                data-motion-style="${esc(style.id)}" aria-pressed="false">
+                <img src="/assets/motion/${esc(style.id)}.webp" width="384" height="216" loading="lazy" alt="">
+                <span><strong>${esc(style.name)}</strong>
+                <small>${esc(style.description)}</small></span></button>`).join('')}</div>
+            ${motionControls('motion')}
+            <label>Render device <select name="motion_device" class="field"><option value="cpu">CPU only</option><option value="auto">Browser automatic</option></select></label>
+            <label><input type="checkbox" name="motion_review"> Require local vision review</label>
+        </fieldset>
         <label>Start with<select id="film-source" name="source" class="field">
             <option value="idea">An idea</option><option value="script">Paste script</option>
         </select></label>
@@ -244,6 +346,7 @@ function explainerWorkspace(producer) {
     return heading('Production', 'Animated explainers', 'Turn an idea, script, or recording into a narrated film.',
         button('Refresh drafts', 'live-refresh'))
         + (producer ? modelCard() : '')
+        + (producer ? motionProduction() : '')
         + (state.liveError ? `<p role="alert">${esc(state.liveError)}</p>` : '')
         + (status && !selected ? `<div id="film-status" role="status">${jobStatus(status)}</div>` : '')
         + `<div class="grid two">${form}<div class="grid"><label>Your films
@@ -254,6 +357,15 @@ function explainerWorkspace(producer) {
 }
 
 app.addEventListener('change', event => {
+    if (event.target.name === 'renderer' && event.target.form?.id === 'film-create') {
+        const motion = event.target.form.querySelector('#film-motion-settings');
+        motion.hidden = event.target.value !== 'programmable';
+        motion.disabled = motion.hidden;
+    }
+    if (event.target.name === 'scene' && event.target.form?.id === 'motion-project') {
+        state.motionScene = event.target.value;
+        render();
+    }
     if (event.target.id !== 'film-source') return;
     const form = event.target.form;
     const isScript = event.target.value === 'script';
@@ -267,6 +379,109 @@ app.addEventListener('change', event => {
         element.hidden = isScript;
         element.querySelectorAll('input').forEach(input => { input.disabled = isScript; });
     });
+});
+
+app.addEventListener('click', async event => {
+    const style = event.target.closest('[data-motion-style]');
+    if (style) {
+        const input = style.form.elements.motion_style;
+        input.value = style.dataset.motionStyle;
+        input.dispatchEvent(new Event('change', {bubbles:true}));
+    }
+    const stop = event.target.closest('[data-motion-stop]');
+    if (stop) {
+        try {
+            await api('/api/motion/production/schedules/' + encodeURIComponent(stop.dataset.motionStop) + '/stop', {method:'POST'});
+            await refreshLive('Explainers');
+        } catch (error) { toast(error.message); }
+    }
+});
+
+app.addEventListener('change', event => {
+    const input = event.target;
+    if (input.name === 'motion_style' && input.form?.id === 'film-create') {
+        for (const button of input.form.querySelectorAll('[data-motion-style]')) {
+            button.setAttribute('aria-pressed', String(button.dataset.motionStyle === input.value));
+        }
+    }
+    if (input.name !== 'topic_suggestion' || input.form?.id !== 'motion-channel' || !input.value) return;
+    const topics = input.form.elements.topics;
+    const existing = topics.value.split('\n').map(line => line.trim()).filter(Boolean);
+    if (existing.length < 8 && !existing.some(line => line.toLowerCase() === input.value.toLowerCase())) {
+        topics.value = [...existing, input.value].join('\n');
+    }
+    input.value = '';
+});
+
+app.addEventListener('submit', async event => {
+    const form = event.target;
+    if (!['motion-project','motion-channel','motion-schedule'].includes(form.id)) return;
+    event.preventDefault();
+    const fields = new FormData(form);
+    if (form.id !== 'motion-project') {
+        const button = event.submitter;
+        if (button) button.disabled = true;
+        try {
+            if (form.id === 'motion-channel') {
+                const id = fields.get('channel');
+                const latest = state.motionProduction.channels.find(item => item.id === id);
+                await api('/api/motion/production/channels', {method:'POST',body:{
+                    id, base_version:latest?.version || 0, audience:fields.get('audience'), instructions:fields.get('instructions'),
+                    topics:fields.get('topics').split('\n').map(line => line.trim()).filter(Boolean),
+                    required_phrases:fields.get('required_phrases').split('\n').map(line => line.trim()).filter(Boolean),
+                    forbidden_phrases:fields.get('forbidden_phrases').split('\n').map(line => line.trim()).filter(Boolean),
+                    format:fields.get('format'), seconds:Number(fields.get('seconds')),
+                    motion:{direction:motionDirection(fields, 'channel')},
+                }});
+            } else {
+                const [channel, version] = fields.get('channel').split(':');
+                await api('/api/motion/production/schedules', {method:'POST',body:{
+                    channel, version:Number(version), interval_minutes:Number(fields.get('interval')),
+                }});
+            }
+            await refreshLive('Explainers');
+            toast(form.id === 'motion-channel' ? 'Channel version saved' : 'Draft schedule started');
+        } catch (error) { toast(error.message); }
+        finally { if (button) button.disabled = false; }
+        return;
+    }
+    const selected = state.filmCatalog.projects.find(item => item.id === form.dataset.project);
+    const url = '/api/motion/projects/' + encodeURIComponent(selected.id);
+    const scene = fields.get('scene');
+    const selectedDirection = motionDirection(fields, 'motion');
+    const previous = state.filmMotion;
+    const manifest = {...previous?.manifest, enabled:fields.has('enabled'), device:fields.get('motion_device'),
+        visual_review:fields.has('motion_review'),
+        overrides:{...previous?.manifest?.overrides}};
+    const action = event.submitter?.value;
+    if (event.submitter) event.submitter.disabled = true;
+    try {
+        let automaticTiming = false;
+        if (fields.has('scene_only')) {
+            manifest.overrides[scene] = {...manifest.overrides[scene], direction:selectedDirection};
+        } else {
+            manifest.direction = selectedDirection;
+            if (manifest.overrides[scene]) delete manifest.overrides[scene].direction;
+        }
+        manifest.overrides[scene] ||= {};
+        manifest.overrides[scene].sprite = fields.get('sprite') || null;
+        manifest.overrides[scene].sprite_cue = fields.get('sprite') ? fields.get('sprite_cue') || null : null;
+        if (action === 'direct') {
+            const draft = await api(url + '/direct', {method:'POST', body:{scene, direction:fields.get('instruction')}});
+            manifest.overrides[scene] = {...manifest.overrides[scene], plan:draft.plan};
+            manifest.enabled = true;
+            automaticTiming = draft.timing === 'narration';
+        }
+        state.filmMotion = await api(url, {method:'PUT', body:{manifest, revision:previous?.revision || null}});
+        if (action === 'preview') {
+            const job = await api(url + '/preview', {method:'POST', body:{scene, format:selected.formats[0]}});
+            state.filmJob = job.job_id;
+        }
+        if (state.page === 'Explainers') await refreshLive('Explainers');
+        if (action === 'preview') toast('Motion scene preview queued');
+        else toast(automaticTiming ? 'Motion plan saved with automatic narration timing' : 'Motion settings saved');
+    } catch (error) { toast(error.message); }
+    finally { if (event.submitter) event.submitter.disabled = false; }
 });
 
 function editNote(edit) {
@@ -410,7 +625,9 @@ app.addEventListener('submit', async event => {
                 format: fields.get('format'), episodes: isScript ? 1 : Number(fields.get('episodes')),
                 voice: fields.get('voice'), audio: fields.get('audio'), character: fields.has('character'),
                 align: fields.get('align'), video_device: fields.get('video_device'), render_now: fields.has('render_now'),
-                renderer: fields.get('renderer') || 'threejs',
+                renderer: fields.get('renderer') === 'programmable' ? 'classic' : fields.get('renderer') || 'threejs',
+                ...(fields.get('renderer') === 'programmable' ? {motion:{direction:motionDirection(fields, 'motion'),
+                    device:fields.get('motion_device'), visual_review:fields.has('motion_review')}} : {}),
                 reuse_style: fields.get('reuse_style') || null, style_name: fields.get('style_name'), style,
                 ...Object.fromEntries(media.map((key, index) => [key, files[index]])),
             };
@@ -563,29 +780,19 @@ function presenterWorkspace(producer) {
     const error = state.liveError ? `<p role="alert">${esc(state.liveError)}</p>` : '';
     const tools = presenter.view(producer);
     const content = section === 'editor' ? tools + presenterVideoTools(producer)
-        : tools + presenterProfiles(section === 'voice' ? 'voice' : 'presenter', producer);
+        : tools + presenterProfiles(section === 'voice' ? 'voice' : 'presenter');
     return intro + presenter.switcher() + error
         + `<div id="presenter-workspace" role="tabpanel" aria-labelledby="presenter-tab-${section}">${content}</div>`;
 }
 
-function presenterProfiles(kind, producer) {
+function presenterProfiles(kind) {
     const profiles = (state.presenterProfiles || []).filter(profile => profile.kind === kind);
     const rows = profiles.map(profile => `<tr>
         <td>${esc(profile.name)}</td><td>${esc(profile.version ?? 'None')}</td>
-        <td>${esc(profile.consent)}${profile.consent_audio ? ` <a href="/api/presenter-studio/editor/media/${esc(profile.consent_audio)}">Listen</a>` : ''}</td>
     </tr>`).join('');
-    const usable = profiles.filter(profile => profile.active_version);
-    const consentForm = producer && usable.length ? card('Record profile consent', `<form id="presenter-consent">
-        <label>Profile <select class="field" name="profile">${usable.map(profile =>
-            `<option value="${esc(profile.id)}">${esc(profile.name)} · version ${esc(profile.version)}</option>`).join('')}</select></label>
-        <label>Person <input class="field" name="subject" required maxlength="200"></label>
-        <label>Consent statement <textarea class="field" name="statement" required minlength="10" maxlength="2000"></textarea></label>
-        <label>Recorded consent <select class="field" name="audio">${presenter.audioChoices()}</select></label>
-        <button class="btn primary">Record consent</button>
-    </form>`) : '';
     return card(kind === 'voice' ? 'Voice profiles' : 'Avatar profiles', rows ? `<table class="table">
-        <thead><tr><th>Name</th><th>Active version</th><th>Consent</th></tr></thead><tbody>${rows}</tbody></table>`
-        : '<p>No profiles loaded.</p>') + consentForm;
+        <thead><tr><th>Name</th><th>Active version</th></tr></thead><tbody>${rows}</tbody></table>`
+        : '<p>No profiles loaded.</p>');
 }
 
 function presenterVideoTools(producer) {
@@ -724,13 +931,20 @@ async function refreshLive(pageName) {
         state.liveError = '';
         const projectPages = ['Projects', 'Storyboard', 'Voice Lab', 'Preview', 'Review', 'Publish', 'Facts', 'Settings'];
         if (pageName === 'Explainers') {
-            state.filmCatalog = await api('/api/explainers');
+            [state.filmCatalog, state.motionStyles] = await Promise.all([
+                api('/api/explainers'), api('/api/motion/styles').then(data => data.styles).catch(() => []),
+            ]);
+            if (['owner','producer'].includes(state.user.role)) {
+                state.motionProduction = await api('/api/motion/production').catch(() => null);
+            }
             const selected = state.filmCatalog.projects.find(item => item.id === state.filmId);
             state.filmStoryboard = null;
             state.filmBundles = [];
             state.filmBundle = null;
+            state.filmMotion = null;
             state.filmStatus = state.filmJob ? await api('/api/jobs/' + encodeURIComponent(state.filmJob)) : null;
             if (selected) {
+                state.filmMotion = await api('/api/motion/projects/' + encodeURIComponent(selected.id)).catch(() => null);
                 const route = '/api/projects/' + encodeURIComponent(selected.id);
                 const [story, bundles, jobs] = await Promise.all([
                     api(route + '/storyboard?raw=true'), api(route + '/bundles'), api('/api/jobs'),
@@ -1032,17 +1246,6 @@ setInterval(async () => {
     } catch (error) { toast(error.message); }
     finally { checkingFilm = false; }
 }, 4000);
-
-app.addEventListener('submit', async event => {
-    if (event.target.id !== 'presenter-consent') return;
-    event.preventDefault();
-    const data = new FormData(event.target);
-    try {
-        await api('/api/presenter-studio/profiles/' + encodeURIComponent(data.get('profile')) + '/consent', {method: 'POST', body: {subject: data.get('subject'), statement: data.get('statement'), audio: data.get('audio') || null}});
-        await refreshLive('Presenter Studio');
-        toast('Consent recorded for this version');
-    } catch (error) { toast(error.message); }
-});
 
 app.addEventListener('submit', async event => {
     if (event.target.id !== 'presenter-batch') return;

@@ -153,9 +153,15 @@ def _reason(error: HTTPError) -> str:
 
 
 def _request(path: str, timeout: int, *, payload: dict | None = None, role: str = "studio",
-             url: str | None = None) -> dict:
+             url: str | None = None, method: str | None = None) -> dict:
     headers = {"X-DGPU-Project": "SutraMotion", "X-DGPU-Agent-Role": role, "X-DGPU-No-History": "true",
                "Accept": "application/json"}
+    if method == "DELETE":
+        # Dual GPU Studio reads a lease token from this header when releasing; DELETE carries no body.
+        token = (payload or {}).get("token")
+        if token:
+            headers["X-Lease-Token"] = str(token)
+        payload = None
     lane = os.environ.get("SUTRAMOTION_DUAL_GPU_LANE")
     if lane and payload is not None:
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", lane):
@@ -168,7 +174,7 @@ def _request(path: str, timeout: int, *, payload: dict | None = None, role: str 
     base = url or endpoint()
     if path.startswith("/api/"):
         base = base.removesuffix("/v1")
-    request = Request(base + path, data, headers)
+    request = Request(base + path, data, headers, method=method)
     checkpoint()
     try:
         with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=timeout) as response:
@@ -176,7 +182,9 @@ def _request(path: str, timeout: int, *, payload: dict | None = None, role: str 
     except HTTPError as exc:
         if exc.code in {409, 429, 503}:
             raise RuntimeError(f"Dual GPU Studio cannot serve the model right now (HTTP {exc.code}). Check model placement and available VRAM.{_reason(exc)}") from exc
-        raise RuntimeError(f"Dual GPU Studio rejected the {role} request (HTTP {exc.code}). Check the model and gateway configuration.") from exc
+        reason = _reason(exc) if role == "motion-director" else ""
+        raise RuntimeError(f"Dual GPU Studio rejected the {role} request (HTTP {exc.code})."
+                           + (reason or " Check the model and gateway configuration.")) from exc
     except (URLError, OSError) as exc:
         raise RuntimeError("Dual GPU Studio is unavailable or timed out. Start its gateway and check the model.") from exc
     checkpoint()
