@@ -6,7 +6,8 @@ from pydantic import Field
 
 from sutramotion.models.base import Strict
 
-StyleName = Literal["swiss", "whiteboard", "neon", "soft_shapes", "ink", "blueprint", "paper_cut", "pixel"]
+StyleName = Literal["swiss", "whiteboard", "neon", "soft_shapes", "ink", "blueprint", "paper_cut", "pixel",
+                   "platformer", "math_dark"]
 HEX = r"^#[0-9a-fA-F]{6}$"
 
 STYLES = {
@@ -18,6 +19,8 @@ STYLES = {
     "blueprint": {"name": "Blueprint", "description": "Technical grid, construction marks, and bright linework."},
     "paper_cut": {"name": "Paper Cutout", "description": "Stacked paper shapes, grain, and collage-like shadows."},
     "pixel": {"name": "Pixel Arcade", "description": "Stepped shapes, checkerboard details, and chunky motion."},
+    "platformer": {"name": "Retro Platformer", "description": "Bright sky, brick blocks, and bouncy side-scroller motion."},
+    "math_dark": {"name": "Dark Math", "description": "A dark board, graph-paper grid, and blue and gold math shapes."},
 }
 
 

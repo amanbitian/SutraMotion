@@ -20,6 +20,8 @@ PALETTES = {
     "blueprint": ("#102B45", "#1A3F5D", "#EDFBFF", "#7BDAE8", 2),
     "paper_cut": ("#E8CCAD", "#F7E7C6", "#39251E", "#A3373F", 12),
     "pixel": ("#271D41", "#302856", "#F7EEE2", "#FBAD38", 0),
+    "platformer": ("#5C94FC", "#FFF4D6", "#1F1A38", "#D8352A", 0),
+    "math_dark": ("#14161C", "#1F232C", "#ECEFF4", "#58C4DD", 6),
 }
 
 
@@ -215,7 +217,7 @@ def _backdrop(width: int, height: int, title: str, draft: bool, logo, preset: st
     image = Image.new("RGB", (width, height), bg)
     draw = ImageDraw.Draw(image)
     u = min(width, height)
-    if preset in {"neon", "blueprint"}:
+    if preset in {"neon", "blueprint", "math_dark"}:
         spacing = max(16, u // (14 if preset == "neon" else 27))
         grid = _mix(bg, accent, 0.13)
         for x in range(area.left, area.right, spacing):
@@ -240,6 +242,13 @@ def _backdrop(width: int, height: int, title: str, draft: bool, logo, preset: st
                     x = area.right - (col + 1) * side
                     y = heading.bottom + row * side
                     draw.rectangle((x, y, x + side - 1, y + side - 1), fill=accent)
+    elif preset == "platformer":
+        # A row of brick and question blocks, like a side-scroller's overhead platform.
+        side = max(8, u // 40)
+        for col in range(10):
+            x = area.right - (col + 1) * side
+            y = heading.bottom
+            draw.rectangle((x, y, x + side - 1, y + side - 1), fill="#FBAD38" if col % 3 == 1 else "#B5481E", outline=ink)
     elif preset == "ink":
         draw.line((area.left, area.top, area.right, area.top), fill=ink, width=1)
         draw.line((area.left, area.bottom, area.right, area.bottom), fill=ink, width=1)
@@ -584,7 +593,7 @@ def draw_film_frame(title: str, body: str, width: int, height: int, cfg: dict,
             continue
         marker_color = _mix(fill, accent, strength)
         marker = min(cell_h // 4, max(12, u // 30))
-        if preset in {"swiss", "ink", "blueprint", "pixel"}:
+        if preset in {"swiss", "ink", "blueprint", "pixel", "platformer"}:
             draw.rectangle((left + inset, top + inset, left + inset + marker, top + inset + line_width), fill=marker_color)
         else:
             draw.ellipse((left + inset, top + inset, left + inset + marker, top + inset + marker), fill=marker_color)
