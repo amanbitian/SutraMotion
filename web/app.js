@@ -212,6 +212,7 @@ function explainerWorkspace(producer) {
     const catalog = state.filmCatalog;
     const selected = catalog?.projects.find(item => item.id === state.filmId);
     const savedStyles = catalog?.projects.filter(item => item.style_name && item.episode === 1) || [];
+    const clonedVoices = (state.presenterProfiles || []).filter(p => p.kind === 'voice');
     const styles = Object.entries(catalog?.styles || {}).map(([key, item], index) =>
         `<label class="film-style film-style-${esc(key)}"><input type="radio" name="preset" value="${esc(key)}"
             ${index === 0 ? 'checked' : ''}><span><strong>${esc(item.name)}</strong><small>${esc(item.description)}</small></span></label>`).join('');
@@ -317,7 +318,10 @@ function explainerWorkspace(producer) {
         </div>
         <div class="form-row">
             <label>Narrator<select class="field" name="voice"><option value="am_michael">Michael</option>
-                <option value="af_heart">Heart</option><option value="none">On-screen text only</option></select></label>
+                <option value="af_heart">Heart</option>
+                ${clonedVoices.length ? `<optgroup label="Cloned voices">${clonedVoices.map(p =>
+                    `<option value="${esc(p.id)}">${esc(p.name)}${p.version ? ' · version ' + esc(p.version) : ''}</option>`).join('')}</optgroup>` : ''}
+                <option value="none">On-screen text only</option></select></label>
             <label>Sound<select class="field" name="audio"><option value="score">Music only</option>
                 <option value="score_and_cues">Music and marked sound cues</option>
                 <option value="cues">Marked sound cues only</option>
@@ -934,6 +938,7 @@ async function refreshLive(pageName) {
             [state.filmCatalog, state.motionStyles] = await Promise.all([
                 api('/api/explainers'), api('/api/motion/styles').then(data => data.styles).catch(() => []),
             ]);
+            try { state.presenterProfiles = (await api('/api/presenter-studio/profiles')).profiles; } catch { state.presenterProfiles = []; }
             if (['owner','producer'].includes(state.user.role)) {
                 state.motionProduction = await api('/api/motion/production').catch(() => null);
             }

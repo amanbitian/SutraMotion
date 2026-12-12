@@ -62,6 +62,9 @@ SINGLE_REQUEST_SCENES = 10  # A longer film is written in parts.
 SCENES_PER_PART = 8
 
 
+STOCK_NARRATORS = {"am_michael", "af_heart"}
+
+
 class Brief(Strict):
     idea: str = Field(default="", max_length=2400)
     script: str | None = Field(default=None, min_length=2, max_length=200_000)
@@ -72,7 +75,8 @@ class Brief(Strict):
     style: MotionStyle = MotionStyle()
     reuse_style: str | None = Field(default=None, pattern=r"^[a-z0-9_]{1,64}$")
     style_name: str = Field(default="", max_length=64)
-    voice: Literal["am_michael", "af_heart", "none"] = "am_michael"
+    # A stock Kokoro voice, "none", or the id of a cloned voice profile (VoxCPM2).
+    voice: str = Field(default="am_michael", min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.-]+$")
     align: Literal["proportional", "whisperx"] = "proportional"
     video_device: Literal["auto", "cpu"] = "auto"
     render_now: bool = True
@@ -479,7 +483,15 @@ def create(root: Path, brief: Brief, plan: FilmPlan | CutFilm | None = None, *, 
                         video_device=brief.video_device,
                         explainer_silent=brief.voice == "none" and not transcript)
         if brief.voice != "none":
-            document["providers"]["tts"] = {"name": "kokoro", "voice": brief.voice}
+            if brief.voice in STOCK_NARRATORS:
+                document["providers"]["tts"] = {"name": "kokoro", "voice": brief.voice}
+            else:
+                from sutramotion.services.presenter_profiles import clone_database, voice_reference
+                try:
+                    voice_reference(clone_database(), brief.voice)
+                except (ValueError, OSError, RuntimeError) as exc:
+                    raise ValueError(f"Cloned voice unavailable: {exc}") from exc
+                document["providers"]["tts"] = {"name": "voxcpm", "voice": brief.voice, "gpu_role": "tts"}
         document["providers"]["align"] = {"name": brief.align}
         def line_problems(film: Film) -> dict[int, list[str]]:
             """Narration rules broken, by scene position."""
