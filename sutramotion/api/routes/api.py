@@ -362,15 +362,36 @@ def dashboard_report(user=Depends(current_user)):
 @router.get("/jobs")
 def list_jobs(user=Depends(current_user)):
     root,db_path,_=context();from sutramotion.jobs.queue import JobQueue;from sutramotion.jobs import eta
-    queue=JobQueue(db_path);left=eta.estimates(root,queue);spent=gateway.tokens()
-    return [{**row,"eta":left.get(row["id"]),"tokens":spent.get(row["project_id"])} for row in queue.list(include_editor=False)]
+    from sutramotion.jobs.worker import worker_running
+    queue=JobQueue(db_path);left=eta.estimates(root,queue);spent=gateway.tokens();rows=queue.list(include_editor=False)
+    alive=worker_running(queue) if any(row["state"]=="queued" for row in rows) else True
+    return [{**row,"eta":left.get(row["id"]),"tokens":spent.get(row["project_id"]),"worker":alive} for row in rows]
 
 @router.get("/jobs/{job_id}")
 def get_job(job_id:str,user=Depends(current_user)):
     root,db_path,_=context();from sutramotion.jobs.queue import JobQueue;from sutramotion.jobs import eta
     queue=JobQueue(db_path);row=queue.get(job_id)
     if not row or row["kind"].startswith("editor_"):raise HTTPException(404,"Job not found")
-    return {**row,"eta":eta.estimates(root,queue).get(job_id),"tokens":gateway.tokens().get(row["project_id"])}
+    from sutramotion.jobs.worker import worker_running
+    alive=worker_running(queue) if row["state"]=="queued" else True
+    return {**row,"eta":eta.estimates(root,queue).get(job_id),"tokens":gateway.tokens().get(row["project_id"]),"worker":alive}
+
+@router.post("/worker/start")
+def start_worker(user=Depends(require_role("producer")),csrf=Depends(check_csrf)):
+    """Start the background worker that processes queued films, unless one is already running."""
+    import os,subprocess,sys,time
+    from sutramotion.jobs.queue import JobQueue;from sutramotion.jobs.worker import worker_running
+    root,db_path,_=context();queue=JobQueue(db_path)
+    if worker_running(queue):return {"running":True,"started":False}
+    log=root/"data"/"worker.log";log.parent.mkdir(parents=True,exist_ok=True)
+    flags=(subprocess.DETACHED_PROCESS|subprocess.CREATE_NEW_PROCESS_GROUP|subprocess.CREATE_NO_WINDOW) if os.name=="nt" else 0
+    with log.open("ab") as out:
+        subprocess.Popen([sys.executable,"-c","from sutramotion.cli import app; app()","worker"],cwd=root,stdin=subprocess.DEVNULL,
+                         stdout=out,stderr=out,creationflags=flags,start_new_session=os.name!="nt")
+    for _ in range(40):  # The worker takes its lock within a few seconds, or it has failed to start.
+        time.sleep(.25)
+        if worker_running(queue):return {"running":True,"started":True}
+    raise HTTPException(500,"The worker did not start. Details are in data/worker.log.")
 
 @router.post("/jobs/{job_id}/cancel")
 def cancel_job(job_id:str,user=Depends(require_role("producer")),csrf=Depends(check_csrf)):

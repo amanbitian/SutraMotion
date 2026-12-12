@@ -30,6 +30,18 @@ def stage(queue: JobQueue, job_id: str, name: str):
         queue.node_state(job_id, name, "completed")
 
 
+def worker_running(queue: JobQueue) -> bool:
+    """True while a worker holds the queue's lock; a queued job cannot start without one."""
+    lock_path = queue.db_path.with_suffix(queue.db_path.suffix + ".worker.lock")
+    try:
+        with file_lock(lock_path, blocking=False):
+            return False
+    except BlockingIOError:
+        return True
+    except OSError:
+        return True  # Cannot tell; do not show a false alarm.
+
+
 def run_loop(queue: JobQueue, handle: Callable[[dict], None], *, poll_seconds: float = 1.0,
              stop: Callable[[], bool] | None = None, tick: Callable[[], None] | None = None) -> None:
     """CPU worker loop. GPU scheduling is deliberately not imported or started here."""

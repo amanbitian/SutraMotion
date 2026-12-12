@@ -522,6 +522,12 @@ app.addEventListener('input', event => {
 function jobStatus(job) {
     const eta = job.eta;
     let time = '';
+    if (job.state === 'queued' && job.worker === false) {
+        // Nothing is processing the queue, so a countdown would never finish.
+        return `<p>queued · <strong>nothing is processing your films yet</strong>.</p>
+            <p>${button('Start processing', 'film-start-worker', 'btn primary')}</p>
+            <p class="subtle">This starts the background helper that makes your video. Queued films begin on their own.</p>${tokenLine(job.tokens)}`;
+    }
     if (eta && eta.remaining === null) time = 'no time estimate yet';
     else if (eta?.starts_in) time = `starts in about ${duration(eta.starts_in)}, then takes about ${duration(eta.remaining)}`;
     else if (eta) time = `about ${duration(eta.remaining)} left`;
@@ -1081,6 +1087,15 @@ app.addEventListener('click', async event => {
             return;
         }
         switch (action) {
+            case 'film-start-worker': {
+                element.disabled = true;
+                element.textContent = 'Starting…';
+                try {
+                    await post('/api/worker/start');
+                    toast('Processing started');
+                } finally { await refreshLive('Explainers'); }
+                return;
+            }
             case 'film-seek': {
                 document.querySelector('video.film-video').currentTime = Number(value) / 30;
                 return;
