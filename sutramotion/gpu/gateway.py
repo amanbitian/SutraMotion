@@ -182,7 +182,7 @@ def _request(path: str, timeout: int, *, payload: dict | None = None, role: str 
     except HTTPError as exc:
         if exc.code in {409, 429, 503}:
             raise RuntimeError(f"Dual GPU Studio cannot serve the model right now (HTTP {exc.code}). Check model placement and available VRAM.{_reason(exc)}") from exc
-        reason = _reason(exc) if role == "motion-director" else ""
+        reason = _reason(exc)
         raise RuntimeError(f"Dual GPU Studio rejected the {role} request (HTTP {exc.code})."
                            + (reason or " Check the model and gateway configuration.")) from exc
     except (URLError, OSError) as exc:

@@ -41,6 +41,12 @@ class Crop(Strict):
         return self
 
 
+class ColorGrade(Strict):
+    brightness: float = Field(default=0, strict=True, ge=-.25, le=.25)
+    contrast: float = Field(default=1, strict=True, ge=.5, le=1.5)
+    saturation: float = Field(default=1, strict=True, ge=0, le=2)
+
+
 class Clip(Strict):
     id: ID
     asset_id: ID
@@ -51,7 +57,10 @@ class Clip(Strict):
     gain: float = Field(default=1, ge=0, le=4)
     fit: Literal["contain", "cover"] = "contain"
     opacity: float = Field(default=1, ge=0, le=1)
+    fade_in_ms: Clock = 0
+    fade_out_ms: Clock = 0
     crop: Crop | None = None
+    grade: ColorGrade | None = None
     audio_stream: int = Field(default=0, strict=True, ge=0, le=15)
 
     @property
@@ -66,6 +75,10 @@ class Clip(Strict):
     def bounds(self):
         if self.source_out_ms <= self.source_in_ms or self.duration_ms < 1 or self.end_ms > MAX_TIME_MS:
             raise ValueError("Clip must have a positive duration and stay within the timeline limit")
+        if self.fade_in_ms + self.fade_out_ms > self.duration_ms:
+            raise ValueError("Clip fades must fit inside its output duration")
+        if self.grade and self.grade == ColorGrade():
+            self.grade = None
         return self
 
 
@@ -102,6 +115,8 @@ class Track(Strict):
     def composition(self):
         if (self.clips and self.kind == "caption") or (self.cues and self.kind != "caption"):
             raise ValueError("Caption tracks accept cues and media tracks accept clips")
+        if self.kind != "video" and any(clip.grade for clip in self.clips):
+            raise ValueError("Color adjustments require a video track")
         for spans in (self.clips, self.cues):
             spans.sort(key=lambda item: (item.start_ms, item.id))
             if any(first.end_ms > second.start_ms for first, second in pairwise(spans)):

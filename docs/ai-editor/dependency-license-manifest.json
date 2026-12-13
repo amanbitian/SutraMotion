@@ -12,6 +12,14 @@
       "limitations": "Gyan full build carries components with individual terms. Use the actual binary build configuration and licenses for redistribution."
     },
     {
+      "name": "vid.stab",
+      "version": "v1.1.1 source reference and detected FFmpeg 9.1 build",
+      "source_url": "https://github.com/georgmartius/vid.stab/tree/v1.1.1",
+      "license": "GPL-2.0-or-later",
+      "verification": "existing-runtime",
+      "limitations": "Invokes the host FFmpeg filters. Tested synthetic translation and real silent 4K DJI video. The editor does not redistribute this binary."
+    },
+    {
       "name": "ffmpeg-skill",
       "version": "4.40.16",
       "source_url": "https://github.com/kajisho5/ffmpeg-skill/blob/b94e605d6ed5deb0d89113c92dad1248013f6793/LICENSE",

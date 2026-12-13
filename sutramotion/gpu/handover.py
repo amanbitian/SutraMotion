@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from threading import Event, Thread
 
-from sutramotion.gpu import gateway
+from sutramotion.gpu import gateway, model_contract
 
 HOLDER = "sutramotion-presenter"
 TTL = 180.0
@@ -65,8 +65,9 @@ def _restore(lane: str, model: str | None, context: int | None) -> None:
     if not model:
         return
     try:
-        gateway._request("/api/clients/deploy_lane", 600, role="presenter",
-                         payload={"model": model, "lane": lane, "context_window": context})
+        # Through the contract, so the model comes back in coding-agent mode (reasoning budget -1), not the
+        # studio's default of budget 0, which makes it reject every chat request.
+        model_contract.deploy(model, lane, context or model_contract.MIN_CONTEXT)
     except RuntimeError as exc:
         # Not fatal: the video is done. Dual GPU Studio can load it again on the next chat request.
         print(f"[presenter] could not reload {model} on {lane}: {exc}", file=sys.stderr, flush=True)

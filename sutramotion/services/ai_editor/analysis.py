@@ -171,6 +171,13 @@ def _segment(start: int, end: int, samples: list[dict], weights: tuple[float, ..
         "estimated_max_translation_proxy_px": round(translation, 2),
         "observed_at_ms": max(samples, key=lambda sample: sample["difference"])["time_ms"],
     }
+    if len(samples) >= 3:
+        three = (samples[0], samples[len(samples) // 2], samples[-1])
+        evidence["comparison_signature"] = {
+            "hashes": [f"{item['fingerprint']:016x}" for item in three],
+            "light": [round(item["average_light"], 3) for item in three],
+            "sample_range_ms": [start, end],
+        }
     scores = (min(1.0, motion / .22), exposure, sharpness, min(1.0, novelty / .38))
     score = sum(weight * value for weight, value in zip(weights, scores)) * (1 - .58 * similarity)
     if len(samples) < 2:
@@ -251,7 +258,8 @@ def _choose_highlights(
                 continue
             clip_start = min(max(left, pivot - length // 2), right - length)
             clip_end = clip_start + length
-            selected.append({**candidate, "source_start_ms": clip_start, "source_end_ms": clip_end})
+            selected.append({**candidate, "candidate_id": candidate_id(candidate),
+                             "source_start_ms": clip_start, "source_end_ms": clip_end})
             blocked.append((clip_start, clip_end))
             remaining -= length
             if remaining <= 0:
@@ -264,6 +272,62 @@ def _choose_highlights(
         next_start += item["source_end_ms"] - item["source_start_ms"]
         item["output_end_ms"] = next_start
     return selected
+
+
+def candidate_id(segment: dict) -> str:
+    """Stable identifier for an analyzed source range, independent of its rank."""
+    return f"segment-{segment['source_start_ms']}-{segment['source_end_ms']}"
+
+
+def apply_vision(report: dict, review: dict) -> dict:
+    """Re-run source range selection using bounded, confidence-weighted visual evidence."""
+    result = {**report, "vision": review}
+    if review.get("state") != "observed":
+        return result
+
+    by_id = {candidate_id(segment): segment for segment in report["segments"]}
+    measured = {}
+    for item in review["observations"]:
+        key = item.get("candidate_id")
+        if key not in by_id or key in measured:
+            return {**report, "vision": {"state": "unavailable", "reason": "Visual review returned invalid candidate IDs."}}
+        candidate = by_id[key]
+        values = [item.get(field) for field in ("salience", "visual_quality", "confidence")]
+        timestamps = item.get("sampled_source_ms") or []
+        if (any(type(value) not in {int, float} or not 0 <= value <= 1 for value in values)
+                or not timestamps or any(type(moment) is not int or not
+                    candidate["source_start_ms"] <= moment < candidate["source_end_ms"] for moment in timestamps)):
+            return {**report, "vision": {"state": "unavailable", "reason": "Visual review returned invalid sample evidence."}}
+        measured[key] = item
+
+    adjustments = []
+    ranked = []
+    for key, candidate in by_id.items():
+        item = measured.get(key)
+        if item is None or item["confidence"] < .55:
+            ranked.append(candidate)
+            continue
+        visual_score = 100 * (.75 * item["salience"] + .25 * item["visual_quality"])
+        weight = .45 * item["confidence"]
+        score = round(candidate["score"] * (1 - weight) + visual_score * weight, 2)
+        evidence = {**item, "rule_score": candidate["score"], "visual_weight": round(weight, 4), "combined_score": score}
+        adjustments.append(evidence)
+        ranked.append({**candidate, "score": score, "evidence": {**candidate["evidence"], "vision": evidence}})
+
+    if not adjustments:
+        return {**result, "vision": {**review, "selection": {"state": "below_confidence_threshold", "adjustments": []}}}
+
+    settings = report.get("selection_constraints", {})
+    selected = _choose_highlights(ranked, report["target_ms"],
+                                  [tuple(item) for item in settings.get("must_keep", [])],
+                                  [tuple(item) for item in settings.get("reject", [])],
+                                  settings.get("chronological", True))
+    previous = report["highlights"]
+    previous_ranges = [(row["source_start_ms"], row["source_end_ms"]) for row in previous]
+    selected_ranges = [(row["source_start_ms"], row["source_end_ms"]) for row in selected]
+    return {**result, "segments": ranked, "highlights": selected, "rule_highlights": previous,
+            "vision": {**review, "selection": {"state": "reranked", "changed": selected_ranges != previous_ranges,
+                                               "adjustments": adjustments}}}
 
 
 def _near_duplicate(before: list[dict], after: list[dict]) -> bool:
@@ -378,6 +442,7 @@ def analyze(
     return {
         "duration_ms": duration_ms, "style": style, "target_ms": target_ms,
         "segments": segments, "highlights": highlights,
+        "selection_constraints": {"must_keep": keep, "reject": excluded, "chronological": chronological},
         "sampling": {
             "frame_count": len(frames), "coarse_min_interval_ms": step_ms,
             "dense_windows": dense_count, "dense_frame_count": dense_samples,

@@ -19,7 +19,7 @@ Local Studio opens without sign-in or consent forms. Changes to those workflows 
 
 ## AI Video Editor
 
-Open **AI Video Editor** to import local video, audio and stills, assemble a multitrack cut, add captions, review previews and export a draft MP4. Silent and FPV footage can use motion-based highlight proposals. The existing local worker processes editor jobs alongside production jobs. See [setup](docs/ai-editor/setup.md), [editing and export](docs/ai-editor/usage.md) and [verification](docs/ai-editor/verification.md).
+Open **AI Video Editor** to import local video, audio and stills, assemble a multitrack cut, add captions, review previews and export a draft MP4. Silent and FPV footage can use motion-based highlight proposals, optical stabilization and verified gap repair. The existing local worker processes editor jobs alongside production jobs. See [setup](docs/ai-editor/setup.md), [DJI and FPV workflow](docs/ai-editor/fpv-workflow.md) and [verification](docs/ai-editor/verification.md).
 
 ## Animated explainers
 

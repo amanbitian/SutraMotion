@@ -1,5 +1,9 @@
 # Upstream audit
 
+The second pass implements bounded director operations, vision-fed highlight reselection, ripple edits, per-clip fades, piecewise retiming, cross-source highlight assembly, onset-aligned cuts and an opt-in Linux VAAPI export path. The primary audit now has 44 native, eight adapted, 191 missing, three environment-blocked and six out-of-scope rows. The lower missing count reflects verified piecewise retiming and a correction for the existing manual crop-preview workflow. See the [implementation ledger](implementation-ledger.md) for tested behavior and limitations.
+
+The DJI follow-up adapts the FFmpeg Skill stabilization and basic SDR grading workflows. Both produced verified renders from supplied flight footage. The current primary counts are 44 native, 10 adapted, 189 missing, three environment-blocked and six not applicable. The audit also records the bounded review-and-repair job and Blackbox CSV alignment and overlays. [Real DJI evidence](fpv-workflow.md)
+
 The 12 December 2026 audit covers the ten primary upstreams, their documented entry points, and related dependencies. [Feature matrix](upstream-feature-matrix.json) holds each capability ID, source, license, SutraMotion entry point, test IDs and current limitations. [Dependency and license manifest](dependency-license-manifest.json) tracks separately licensed executables, model weights and components. These are source-audit records. Upstream execution, user authorization for media import, and optional backend verification each require their own evidence.
 
 ## Reviewed source references

@@ -5,12 +5,13 @@ import sys
 from pathlib import Path
 
 from sutramotion.gpu.config import load_config
-from sutramotion.gpu.service import scheduler
 from sutramotion.gpu.scheduler import read_calibration
+from sutramotion.gpu.service import scheduler
 from sutramotion.gpu.training import read_claim
 from sutramotion.media.ffmpeg import _binary, run_ffmpeg
 
 _PCI_BUS = re.compile(r"^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$", re.IGNORECASE)
+VAAPI_UPLOAD = "format=nv12,hwupload"
 
 
 def parallel_formats(root: Path, formats: list[str]) -> bool:
@@ -28,17 +29,25 @@ def parallel_formats(root: Path, formats: list[str]) -> bool:
     return read_claim(config) is None
 
 
-def vaapi_args(bus: str, filters: str | None) -> tuple[list[str], list[str]]:
-    if not _PCI_BUS.fullmatch(bus):
+def valid_vaapi_bus(bus: object) -> bool:
+    return isinstance(bus, str) and bool(_PCI_BUS.fullmatch(bus))
+
+
+def vaapi_encoder_args(bus: str) -> tuple[list[str], list[str]]:
+    if not valid_vaapi_bus(bus):
         raise ValueError("the calibrated GPU has no valid PCI address")
     device = f"/dev/dri/by-path/pci-{bus}-render"
-    upload = "format=nv12,hwupload"
-    graph = f"{filters},{upload}" if filters else upload
     return (
         ["-init_hw_device", f"vaapi=sutra:{device}", "-filter_hw_device", "sutra"],
-        ["-vf", graph, "-c:v", "h264_vaapi", "-profile:v", "high",
+        ["-c:v", "h264_vaapi", "-profile:v", "high",
          "-rc_mode", "CQP", "-qp", "20", "-g", "30", "-bf", "0"],
     )
+
+
+def vaapi_args(bus: str, filters: str | None) -> tuple[list[str], list[str]]:
+    init, encode = vaapi_encoder_args(bus)
+    graph = f"{filters},{VAAPI_UPLOAD}" if filters else VAAPI_UPLOAD
+    return init, ["-vf", graph, *encode]
 
 
 def encode_video(root: Path, format_name: str, *, work: Path, inputs: list[str],

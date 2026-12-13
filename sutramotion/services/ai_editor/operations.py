@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from fractions import Fraction
+from math import ceil, floor
 from typing import Annotated, Literal
 
 from pydantic import Field
@@ -10,6 +11,7 @@ from sutramotion.services.ai_editor.timeline import (
     ID,
     Clip,
     Clock,
+    ColorGrade,
     Crop,
     Cue,
     Marker,
@@ -24,6 +26,18 @@ class Trim(Strict):
     clip_id: ID
     source_in_ms: Clock
     source_out_ms: Clock
+
+
+class RippleTrim(Strict):
+    op: Literal["ripple_trim"]
+    clip_id: ID
+    source_in_ms: Clock
+    source_out_ms: Clock
+
+
+class RippleDelete(Strict):
+    op: Literal["ripple_delete"]
+    clip_id: ID
 
 
 class Move(Strict):
@@ -86,8 +100,144 @@ class Speed(Strict):
     speed: float = Field(ge=.25, le=4)
 
 
-Edit = Annotated[Trim | Move | Split | Remove | AddClip | AddTrack | AddCue | AddMarker | Fit | Gain | Speed,
+class SpeedSection(Strict):
+    source_out_ms: Clock
+    speed: float = Field(ge=.25, le=4)
+
+
+class SpeedSegments(Strict):
+    op: Literal["speed_segments"]
+    clip_id: ID
+    sections: list[SpeedSection] = Field(min_length=2, max_length=8)
+
+
+class Fades(Strict):
+    op: Literal["set_fades"]
+    clip_id: ID
+    fade_in_ms: Clock
+    fade_out_ms: Clock
+
+
+class Grade(Strict):
+    op: Literal["set_grade"]
+    clip_id: ID
+    grade: ColorGrade | None
+
+
+Edit = Annotated[Trim | RippleTrim | RippleDelete | Move | Split | Remove | AddClip | AddTrack | AddCue | AddMarker | Fit | Gain | Speed | SpeedSegments | Fades | Grade,
                  Field(discriminator="op")]
+
+
+def _fit_fades(clip: Clip) -> Clip:
+    available = max(0, clip.duration_ms)
+    total = clip.fade_in_ms + clip.fade_out_ms
+    if total <= available:
+        return clip
+    first = round(Fraction(available * clip.fade_in_ms, total))
+    return clip.model_copy(update={"fade_in_ms": first, "fade_out_ms": available - first})
+
+
+def _occupied(document: Timeline) -> set[str]:
+    identifiers = {item.id for track in document.tracks for item in [track, *track.clips, *track.cues]}
+    identifiers.update(marker.id for marker in document.markers)
+    return identifiers
+
+
+def _new_clip_id(occupied: set[str], original: str, tag: str) -> str:
+    for number in range(1, len(occupied) + 2):
+        suffix = f"-{tag}{number}"
+        candidate = original[:64 - len(suffix)] + suffix
+        if candidate not in occupied:
+            occupied.add(candidate)
+            return candidate
+    raise ValueError("Could not assign a unique ID to a split clip")
+
+
+def _retime(document: Timeline, clip: Clip, sections: list[SpeedSection]) -> list[Clip]:
+    if sections[-1].source_out_ms != clip.source_out_ms:
+        raise ValueError("Speed sections must cover the exact selected source range")
+    identifiers = _occupied(document)
+    timeline_ms, source_ms = clip.start_ms, clip.source_in_ms
+    parts = []
+    for index, section in enumerate(sections):
+        if section.source_out_ms <= source_ms:
+            raise ValueError("Speed section boundaries must increase")
+        part = clip.model_copy(update={"id": _new_clip_id(identifiers, clip.id, "s") if index else clip.id,
+                                      "start_ms": timeline_ms, "source_in_ms": source_ms,
+                                      "source_out_ms": section.source_out_ms, "speed": section.speed,
+                                      "fade_in_ms": 0 if index else clip.fade_in_ms,
+                                      "fade_out_ms": clip.fade_out_ms if index == len(sections) - 1 else 0})
+        parts.append(_fit_fades(part))
+        timeline_ms, source_ms = part.end_ms, part.source_out_ms
+    return parts
+
+
+def _cut_range(document: Timeline, start: int, end: int, *, anchor_id: str, new_clip: Clip | None = None) -> None:
+    """Remove an interval from every track and preserve the media on either side."""
+    if start >= end:
+        return
+    duration = end - start
+    identifiers = _occupied(document)
+
+    def shift(time_ms: int) -> int:
+        return time_ms - min(duration, max(0, time_ms - start))
+
+    def source_at(clip: Clip, time_ms: int, *, right: bool) -> int:
+        position = (time_ms - clip.start_ms) * Fraction(str(clip.speed))
+        offset = ceil(position) if right else floor(position)
+        return min(clip.source_out_ms, max(clip.source_in_ms, clip.source_in_ms + offset))
+
+    for track in document.tracks:
+        if track.locked and any(item.end_ms > start for item in [*track.clips, *track.cues]):
+            raise ValueError(f"Unlock {track.name} before rippling affected items")
+        clips = []
+        for clip in track.clips:
+            if clip.id == anchor_id:
+                if new_clip is not None:
+                    clips.append(new_clip)
+                continue
+            if clip.end_ms <= start or clip.start_ms >= end:
+                clips.append(clip.model_copy(update={"start_ms": shift(clip.start_ms)}))
+                continue
+            left_out = source_at(clip, start, right=False)
+            right_in = source_at(clip, end, right=True)
+            # Snap surviving fragments to the same source-to-output rounding used by Clip.
+            if clip.start_ms < start and left_out > clip.source_in_ms:
+                clips.append(_fit_fades(clip.model_copy(update={"source_out_ms": left_out, "fade_out_ms": 0})))
+            if clip.end_ms > end and right_in < clip.source_out_ms:
+                preserved_left = bool(clips and clips[-1].id == clip.id)
+                begin = max(shift(max(end, clip.start_ms)), clips[-1].end_ms if preserved_left else 0)
+                right = clip.model_copy(update={"id": _new_clip_id(identifiers, clip.id, "r") if preserved_left else clip.id,
+                                                "source_in_ms": right_in, "start_ms": begin, "fade_in_ms": 0})
+                clips.append(_fit_fades(right))
+        track.clips = clips
+        track.cues = [cue.model_copy(update={"start_ms": shift(cue.start_ms), "end_ms": shift(cue.end_ms)})
+                      for cue in track.cues if shift(cue.start_ms) < shift(cue.end_ms)]
+    document.markers = [marker.model_copy(update={"time_ms": shift(marker.time_ms)}) for marker in document.markers]
+
+
+def _ripple_trim(document: Timeline, clip: Clip, edit: RippleTrim) -> None:
+    if not clip.source_in_ms <= edit.source_in_ms < edit.source_out_ms <= clip.source_out_ms:
+        raise ValueError("Ripple trim must shorten the existing source range")
+    if (edit.source_in_ms, edit.source_out_ms) == (clip.source_in_ms, clip.source_out_ms):
+        return
+    speed = Fraction(str(clip.speed))
+    retained = _fit_fades(clip.model_copy(update={"source_in_ms": edit.source_in_ms, "source_out_ms": edit.source_out_ms}))
+    if retained.duration_ms <= 0:
+        raise ValueError("Ripple trim must leave a visible clip")
+    removed = clip.duration_ms - retained.duration_ms
+    head = min(removed, round(Fraction(edit.source_in_ms - clip.source_in_ms) / speed))
+    tail = removed - head
+    if tail > 0:
+        intermediate = retained.model_copy(update={"start_ms": clip.start_ms + head})
+        _cut_range(document, clip.end_ms - tail, clip.end_ms, anchor_id=clip.id, new_clip=intermediate)
+    if head > 0:
+        _cut_range(document, clip.start_ms, clip.start_ms + head, anchor_id=clip.id, new_clip=retained)
+    if removed == 0:
+        for track in document.tracks:
+            if clip in track.clips:
+                track.clips[track.clips.index(clip)] = retained
+                break
 
 
 def apply(timeline: Timeline, assets: dict[str, dict], edits: list[Edit]) -> Timeline:
@@ -127,8 +277,9 @@ def apply(timeline: Timeline, assets: dict[str, dict], edits: list[Edit]) -> Tim
                 pivot = clip.source_in_ms + round((edit.at_ms - clip.start_ms) * Fraction(str(clip.speed)))
                 if not clip.source_in_ms < pivot < clip.source_out_ms:
                     raise ValueError("Split does not map to two valid source ranges")
-                left = clip.model_copy(update={"source_out_ms": pivot})
-                right = clip.model_copy(update={"id": edit.right_id, "start_ms": left.end_ms, "source_in_ms": pivot})
+                left = _fit_fades(clip.model_copy(update={"source_out_ms": pivot, "fade_out_ms": 0}))
+                right = _fit_fades(clip.model_copy(update={"id": edit.right_id, "start_ms": left.end_ms,
+                                                         "source_in_ms": pivot, "fade_in_ms": 0}))
                 track.clips[track.clips.index(clip):track.clips.index(clip) + 1] = [left, right]
             elif isinstance(edit, Move):
                 target = track_by_id(edit.track_id) if edit.track_id else track
@@ -136,8 +287,18 @@ def apply(timeline: Timeline, assets: dict[str, dict], edits: list[Edit]) -> Tim
                 target.clips.append(clip.model_copy(update={"start_ms": edit.start_ms}))
             elif isinstance(edit, Remove):
                 track.clips.remove(clip)
+            elif isinstance(edit, RippleTrim):
+                _ripple_trim(document, clip, edit)
+            elif isinstance(edit, RippleDelete):
+                _cut_range(document, clip.start_ms, clip.end_ms, anchor_id=clip.id)
+            elif isinstance(edit, SpeedSegments):
+                index = track.clips.index(clip)
+                track.clips[index:index + 1] = _retime(document, clip, edit.sections)
             else:
-                updated = clip.model_copy(update=edit.model_dump(exclude={"op", "clip_id"}))
+                fields = {name: getattr(edit, name) for name in type(edit).model_fields if name not in {"op", "clip_id"}}
+                updated = clip.model_copy(update=fields)
+                if isinstance(edit, (Trim, Speed)):
+                    updated = _fit_fades(updated)
                 track.clips[track.clips.index(clip)] = updated
     result = Timeline.model_validate(document.model_dump())
     result.check_assets(assets)

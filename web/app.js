@@ -519,25 +519,81 @@ app.addEventListener('input', event => {
         : Number(input.value) >= 60 ? 'About ' + duration(Number(input.value)) + ' of video.' : '';
 });
 
+const STATUS = {running: ['Processing', ''], queued: ['Waiting', 'blue'], completed: ['Done', 'green'],
+    failed: ['Failed', 'red'], quarantined: ['Failed', 'red'], cancelled: ['Stopped', 'gray'], interrupted: ['Stopped', 'gray']};
+
+function statusPill(job) {
+    const [label, tone] = STATUS[job.state] || [job.state, 'gray'];
+    return `<span class="pill status ${tone} ${esc(job.state)}">${label}</span>`;
+}
+
+// Script, Narration, Animation and Export, each with a check, a spinner or a wait, and how far along it is.
+function stageTracker(steps) {
+    if (!steps?.length) return '';
+    return `<ol class="stages">${steps.map(step => {
+        const count = step.total > 1 ? `${step.done} of ${step.total}` : '';
+        const note = step.state === 'completed' ? 'done' : step.state === 'running' ? 'about ' + duration(step.remaining) + ' left' : 'waiting';
+        const mark = step.state === 'completed' ? '✓' : step.state === 'running' ? '<span class="spin"></span>' : '';
+        return `<li class="stage-item ${esc(step.state)}"><span class="stage-mark">${mark}</span>
+            <strong>${esc(step.name)}</strong><small>${[count, note].filter(Boolean).join(' · ')}</small></li>`;
+    }).join('')}</ol>`;
+}
+
+function progressBar(steps, state) {
+    if (!steps?.length) return state === 'running' ? '<div class="progress live busy"><i style="width:35%"></i></div>' : '';
+    const share = steps.reduce((sum, step) => sum + (step.state === 'completed' ? 1 : step.total ? step.done / step.total : 0), 0) / steps.length;
+    const percent = Math.round(share * 100);
+    return `<div class="progress live ${state === 'running' ? 'busy' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+        aria-valuenow="${percent}"><i style="width:${Math.max(percent, state === 'running' ? 4 : 0)}%"></i></div>
+        <p class="subtle">${percent}% complete</p>`;
+}
+
 function jobStatus(job) {
     const eta = job.eta;
     let time = '';
     if (job.state === 'queued' && job.worker === false) {
         // Nothing is processing the queue, so a countdown would never finish.
-        return `<p>queued · <strong>nothing is processing your films yet</strong>.</p>
+        return `<p>${statusPill(job)} <strong>nothing is processing your films yet</strong>.</p>
             <p>${button('Start processing', 'film-start-worker', 'btn primary')}</p>
             <p class="subtle">This starts the background helper that makes your video. Queued films begin on their own.</p>${tokenLine(job.tokens)}`;
     }
     if (eta && eta.remaining === null) time = 'no time estimate yet';
     else if (eta?.starts_in) time = `starts in about ${duration(eta.starts_in)}, then takes about ${duration(eta.remaining)}`;
     else if (eta) time = `about ${duration(eta.remaining)} left`;
-    const steps = (eta?.steps || []).map(step => {
-        const count = step.total > 1 ? ` · ${step.done} of ${step.total}` : '';
-        const left = step.state === 'completed' ? 'done'
-            : (step.state === 'pending' ? 'waiting · ' : '') + 'about ' + duration(step.remaining);
-        return `<p class="subtle">${esc(step.name)}${count} · ${left}</p>`;
-    }).join('');
-    return `<p>${esc(job.state)}${time ? ' · ' + time : ''}${job.error ? ' · ' + esc(job.error) : ''}</p>${steps}${tokenLine(job.tokens)}`;
+    const link = ['queued', 'running'].includes(job.state) ? ` · <a href="#" data-page="Queue">Open queue</a>` : '';
+    return `<p>${statusPill(job)} ${time ? esc(time) : ''}${job.error ? ' · ' + esc(job.error) : ''}${link}</p>
+        ${progressBar(eta?.steps, job.state)}${stageTracker(eta?.steps)}${tokenLine(job.tokens)}`;
+}
+
+function queueBoard(board, producer) {
+    if (!board) return card('Queue', '<p>Loading…</p>');
+    const workerOff = board.worker === false && (board.waiting.length || board.running.length);
+    const when = job => !job.eta ? '' : job.eta.remaining === null ? 'no time estimate yet'
+        : board.worker === false ? 'starts once processing is on'
+        : job.eta.starts_in ? `starts in about ${duration(job.eta.starts_in)}, takes about ${duration(job.eta.remaining)}`
+        : 'starts next';
+    const alert = workerOff ? `<div class="queue-alert"><div><strong>Processing is off</strong>
+        <p class="subtle">Nothing will start until the background helper runs.</p></div>
+        ${producer ? button('Start processing', 'film-start-worker', 'btn primary') : ''}</div>` : '';
+    const now = board.running.map(job => `<div class="now-card"><div class="now-head"><div class="grow"><strong class="film-title">${esc(job.title)}</strong>
+            <p class="subtle">${esc(job.kind)} · ${esc(job.id.slice(0, 8))}</p></div>${statusPill(job)}
+            ${producer ? button('Cancel', 'live-cancel:' + job.id) : ''}</div>
+        ${progressBar(job.eta?.steps, 'running')}${stageTracker(job.eta?.steps)}
+        <p class="subtle">${job.eta?.remaining != null ? 'about ' + duration(job.eta.remaining) + ' left' : 'no time estimate yet'}</p></div>`).join('')
+        || `<div class="empty">${board.waiting.length ? 'Nothing is processing right now.' : 'The queue is empty.'}</div>`;
+    const last = board.waiting.length;
+    const next = board.waiting.map(job => `<div class="project-row queue-row"><span class="queue-pos">${job.position}</span>
+        <div class="grow"><strong>${esc(job.title)}</strong><p class="subtle">${statusPill(job)} ${esc(when(job))}</p></div>
+        ${producer ? `<div class="queue-actions">
+            <button class="btn" data-action="live-move:up:${esc(job.id)}" title="Move earlier" aria-label="Move earlier" ${job.position === 1 ? 'disabled' : ''}>▲</button>
+            <button class="btn" data-action="live-move:down:${esc(job.id)}" title="Move later" aria-label="Move later" ${job.position === last ? 'disabled' : ''}>▼</button>
+            <button class="btn" data-action="live-move:top:${esc(job.id)}" ${job.position === 1 ? 'disabled' : ''}>Run next</button>
+            ${button('Cancel', 'live-cancel:' + job.id)}</div>` : ''}</div>`).join('');
+    const recent = board.recent.map(job => `<div class="project-row queue-row"><div class="grow"><strong>${esc(job.title)}</strong>
+        <p class="subtle">${statusPill(job)} ${esc(job.finished_at ? new Date(job.finished_at).toLocaleString() : '')}${job.error ? ' · ' + esc(job.error.slice(-160)) : ''}</p></div>
+        ${producer && ['failed', 'cancelled', 'interrupted', 'quarantined'].includes(job.state) ? button('Retry', 'live-retry:' + job.id) : ''}</div>`).join('');
+    return alert + card('Now processing', now) + card('Up next', next || '<p class="subtle">Nothing is waiting.</p>',
+        `<span class="pill gray">${last} waiting</span>`) + card('Recent', recent || '<p class="subtle">No finished jobs yet.</p>');
 }
 
 // What the language model read and wrote for one video, including its later AI edits.
@@ -877,18 +933,7 @@ function liveBody() {
             + card('Storyboard YAML', `<textarea id="live-yaml" class="field field-area" ${producer ? '' : 'readonly'}>${esc(state.liveYaml || '')}</textarea><ul>${issues}</ul>`);
     }
     if (state.page === 'Queue') {
-        const jobs = (state.jobs || []).map(job => {
-            const actions = producer ? (['queued', 'running'].includes(job.state)
-                ? button('Cancel', 'live-cancel:' + job.id)
-                : ['failed', 'cancelled', 'interrupted', 'quarantined'].includes(job.state)
-                    ? button('Retry', 'live-retry:' + job.id) : '') : '';
-            // A long film has hundreds of scene steps, so only unfinished business is listed one by one.
-            const nodes = job.eta?.steps.length ? [] : (job.nodes || []).filter(n => n.state !== 'completed');
-            return `<div class="project-row"><div class="grow"><strong>${esc(job.project_id)} · ${esc(job.kind)}</strong>
-                <p class="subtle">${esc(job.id.slice(0, 8))}</p>${jobStatus(job)}
-                ${nodes.map(n => `<p>${esc(n.node)} · ${esc(n.state)}</p>`).join('')}</div>${actions}</div>`;
-        }).join('');
-        return heading('Production', 'Queue', '', refresh) + loadNote + card('Jobs', jobs || '<p>No jobs yet.</p>')
+        return heading('Production', 'Queue', '', refresh) + loadNote + queueBoard(state.board, producer)
             + card('GPU lanes', state.gpus?.lanes.length
                 ? state.gpus.lanes.map(l => `<p>${esc(l.name)} · ${esc(l.state)}</p>`).join('')
                 : '<p>No GPU lanes configured.</p>');
@@ -996,9 +1041,8 @@ async function refreshLive(pageName) {
         } else if (pageName === 'Home') {
             [state.projects, state.jobs, state.gpus] = await Promise.all([api('/api/projects'), api('/api/jobs'), api('/api/gpus')]);
         } else if (pageName === 'Queue') {
-            const [jobs, gpus] = await Promise.all([api('/api/jobs'), api('/api/gpus')]);
-            state.jobs = await Promise.all(jobs.map(j => ['queued', 'running', 'failed', 'quarantined'].includes(j.state)
-                ? api('/api/jobs/' + encodeURIComponent(j.id)) : Promise.resolve(j)));
+            const [board, gpus] = await Promise.all([api('/api/queue'), api('/api/gpus')]);
+            state.board = board;
             state.gpus = gpus;
         } else if (pageName === 'Presenter Studio') {
             state.presenterProfiles = (await api('/api/presenter-studio/profiles')).profiles;
@@ -1166,6 +1210,9 @@ app.addEventListener('click', async event => {
                 page('Queue');
                 return;
             }
+            case 'live-move':
+                await post('/api/jobs/' + encodeURIComponent(extra) + '/move', {to: value});
+                break;
             case 'live-cancel':
             case 'live-retry':
                 await post('/api/jobs/' + encodeURIComponent(value) + '/' + action.slice(5));

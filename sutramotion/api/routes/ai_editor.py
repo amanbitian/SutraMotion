@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import closing, contextmanager
 from typing import Literal
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
@@ -14,7 +15,7 @@ from sutramotion.jobs.queue import JobQueue
 from sutramotion.services.ai_editor.jobs import capabilities
 from sutramotion.services.ai_editor.operations import Edit
 from sutramotion.services.ai_editor.store import CHUNK_BYTES, Conflict, Store
-from sutramotion.services.ai_editor.timeline import ID, Clock, Strict, Timeline
+from sutramotion.services.ai_editor.timeline import ID, Clock, Strict, Timeline, Track
 
 router = APIRouter(prefix="/api/ai-editor")
 producer = require_role("producer")
@@ -72,9 +73,17 @@ class Upload(Strict):
     license: str = Field(default="User-provided; rights not independently verified", max_length=300)
 
 
+class FlightRanges(Strict):
+    must_keep: list[tuple[Clock, Clock]] = Field(default_factory=list, max_length=12)
+    reject: list[tuple[Clock, Clock]] = Field(default_factory=list, max_length=12)
+
+
 class QueueJob(Expected):
-    kind: Literal["preview", "render", "analyze", "plan", "transcribe", "interchange", "beats"]
+    kind: Literal["preview", "render", "analyze", "plan", "transcribe", "interchange", "beats", "review", "stabilize"]
     asset_id: ID | None = None
+    asset_ids: list[ID] = Field(default_factory=list, max_length=4)
+    music_asset_id: ID | None = None
+    source_ranges: dict[ID, FlightRanges] = Field(default_factory=dict, max_length=4)
     clip_id: ID | None = None
     brief: str | None = Field(default=None, max_length=2500)
     start_ms: Clock | None = None
@@ -87,7 +96,15 @@ class QueueJob(Expected):
     language: str = Field(default="auto", pattern=r"^(auto|[a-z]{2,3})$")
     translate: bool = False
     vision: bool = False
+    chronological: bool = True
     backend: Literal["ffmpeg", "mlt"] = "ffmpeg"
+    encoder: Literal["cpu", "vaapi"] = "cpu"
+    gpu_lane: Literal["auto", "youtube", "reel"] = "auto"
+    source_job_id: ID | None = None
+    repair_gaps: bool = False
+    strength: Literal["light", "medium", "strong"] = "light"
+    crop_percent: int = Field(default=4, strict=True, ge=2, le=16)
+    allow_8bit: bool = False
 
 
 class OtioImport(Expected):
@@ -102,6 +119,10 @@ class Telemetry(Strict):
     include_location: bool = False
     offset_ms: int = Field(default=0, strict=True, ge=-604_800_000, le=604_800_000)
     anchors: tuple[tuple[Clock, Clock], tuple[Clock, Clock]] | None = None
+    clip_id: ID | None = None
+    expected_revision: int | None = Field(default=None, strict=True, ge=0)
+    overlay_fields: list[Literal["speed_mps", "altitude_m", "baro_altitude_m", "battery_v", "rssi_dbm",
+                                 "throttle_percent", "link_quality_percent", "gyro_x_dps", "gyro_y_dps", "gyro_z_dps"]] = Field(default_factory=list, max_length=4)
 
 
 class ReviewNote(Strict):
@@ -213,18 +234,43 @@ def telemetry(project_id: ID, body: Telemetry, actor=PRODUCER, csrf=CSRF, store=
     from pathlib import Path
     from tempfile import TemporaryDirectory
 
-    from sutramotion.services.ai_editor.telemetry import align_telemetry, read_telemetry
+    from sutramotion.services.ai_editor.telemetry import (
+        align_telemetry,
+        read_telemetry,
+        telemetry_cues,
+    )
 
     with request_errors(), closing(store.queue.connect()) as db:
-        store.project(db, project_id, actor)
-        asset = store.assets(db, project_id).get(body.asset_id)
+        project = store.project(db, project_id, actor)
+        assets = store.assets(db, project_id)
+        asset = assets.get(body.asset_id)
         if asset is None or asset["kind"] != "video":
             raise ValueError("Select a video asset to align telemetry")
         with TemporaryDirectory(dir=store.directory) as folder:
             path = Path(folder) / ("telemetry." + body.format)
             path.write_text(body.document, encoding="utf-8")
             report = read_telemetry(path, include_location=body.include_location)
-        return align_telemetry(report, video_duration_ms=asset["duration_ms"], offset_ms=body.offset_ms, anchors=body.anchors)
+        result = align_telemetry(report, video_duration_ms=asset["duration_ms"], offset_ms=body.offset_ms, anchors=body.anchors)
+        if body.overlay_fields:
+            if body.expected_revision is None or body.clip_id is None:
+                raise ValueError("Select a saved clip and revision for the flight overlay")
+            store.expect(project, body.expected_revision)
+            timeline = store.timeline(db, project_id, project["revision"])
+            clip = next((clip for track in timeline.tracks if track.kind == "video" for clip in track.clips
+                         if clip.id == body.clip_id and clip.asset_id == body.asset_id), None)
+            if clip is None:
+                raise ValueError("The selected timeline clip must use this flight source")
+            cues = telemetry_cues(result, fields=body.overlay_fields, source_in_ms=clip.source_in_ms,
+                                  source_out_ms=clip.source_out_ms, start_ms=clip.start_ms, speed=clip.speed)
+            if not cues:
+                raise ValueError("The selected clip has no fresh measurements in the requested fields")
+            prefix = "t" + uuid4().hex
+            cues = [cue.model_copy(update={"id": f"{prefix}-{index}"}) for index, cue in enumerate(cues)]
+            timeline.tracks.append(Track(id=prefix, name="Flight telemetry", kind="caption", cues=cues))
+            draft = Timeline.model_validate(timeline.model_dump())
+            draft.check_assets(assets)
+            result.update(overlay_timeline=draft.model_dump(), overlay_revision=project["revision"], overlay_cue_count=len(cues))
+        return result
 
 
 @router.post("/projects/{project_id}/uploads", status_code=201)
@@ -338,6 +384,12 @@ def retry(project_id: ID, job_id: ID, actor=PRODUCER, csrf=CSRF, store=STORE):
         return store.retry(project_id, actor, job_id)
 
 
+@router.post("/projects/{project_id}/jobs/{job_id}/apply-review", status_code=201)
+def apply_review(project_id: ID, job_id: ID, body: Expected, actor=PRODUCER, csrf=CSRF, store=STORE):
+    with request_errors():
+        return store.apply_review(project_id, actor, job_id, body.expected_revision)
+
+
 @router.get("/projects/{project_id}/jobs/{job_id}/media")
 def output(project_id: ID, job_id: ID, artifact: Literal["video", "manifest", "srt", "vtt", "ass", "package"] = "video",
            download: bool = False, actor=PRODUCER, store=STORE):
@@ -347,6 +399,10 @@ def output(project_id: ID, job_id: ID, artifact: Literal["video", "manifest", "s
             raise LookupError("Job artifact is not available")
         if item["kind"] == "interchange" and artifact == "package":
             extension, mime = "zip", "application/zip"
+        elif item["kind"] == "review" and artifact == "manifest":
+            extension, mime = "json", "application/json"
+        elif item["kind"] == "review" and artifact == "video" and item["result"].get("state") == "repair_ready":
+            extension, mime = "mp4", "video/mp4"
         elif item["kind"] in {"preview", "render"} and artifact != "package":
             extension, mime = {"video": ("mp4", "video/mp4"), "manifest": ("json", "application/json"),
                                "srt": ("srt", "text/plain"), "vtt": ("vtt", "text/vtt"), "ass": ("ass", "text/plain")}[artifact]

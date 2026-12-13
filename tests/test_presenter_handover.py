@@ -33,11 +33,13 @@ def test_a_job_borrows_the_lane_once_and_reloads_the_chat_model(monkeypatch):
         assert handover.holds("r9700")
     assert not handover.holds("r9700")
     assert steps(calls) == [("POST", "/api/unload"), ("POST", "/api/leases"),
-                            ("DELETE", "/api/leases/lease-1"), ("POST", "/api/clients/deploy_lane")]
+                            ("DELETE", "/api/leases/lease-1"), ("POST", "/api/deploy")]
     unload = next(payload for _, path, payload in calls if path == "/api/unload")
     assert unload == {"lane": "r9700", "model": "Qwen4"}  # Only if Qwen4 still serves the lane.
-    reload = next(payload for _, path, payload in calls if path == "/api/clients/deploy_lane")
-    assert reload == {"model": "Qwen4", "lane": "r9700", "context_window": 32768}
+    reload = next(payload for _, path, payload in calls if path == "/api/deploy")
+    # Back in coding-agent mode; the old deploy_lane route could not ask for reasoning budget -1.
+    assert reload == {"mode": "single_gpu", "workload_kind": "coding_agent",
+                      "model": {"model": "Qwen4", "lane": "r9700", "context_window": 32768, "reasoning_budget": -1}}
 
 
 def test_outside_a_job_the_lane_is_returned_after_each_use(monkeypatch):
@@ -57,7 +59,7 @@ def test_a_failed_job_still_gives_the_lane_back(monkeypatch):
             raise RuntimeError("MuseTalk failed")
     except RuntimeError:
         pass
-    assert ("POST", "/api/clients/deploy_lane") in steps(calls) and not handover.holds("r9700")
+    assert ("POST", "/api/deploy") in steps(calls) and not handover.holds("r9700")
 
 
 def test_scenes_without_a_local_voice_are_refused_before_rendering(monkeypatch):

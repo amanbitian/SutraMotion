@@ -48,6 +48,7 @@ def _clip(clip: Clip, asset: dict, target: str, fps: int, *, derived: bool = Fal
     data["original_source_duration_ms"] = clip.source_out_ms - clip.source_in_ms
     if derived:
         data.pop("id")
+        data.pop("grade")
     name = asset.get("name", clip.asset_id)
     item = _item("Clip.2", name, source_range=_range(clip.source_in_ms, clip.duration_ms, fps), data=data)
     item["active_media_reference_key"] = _DEFAULT_MEDIA
@@ -137,8 +138,9 @@ def _loss_report(timeline: Timeline) -> list[dict]:
         if track.muted or track.solo or track.locked:
             issues.append({"item_id": track.id, "feature": "track_controls", "detail": "Track visibility is written as OTIO enabled. Lock and solo semantics are application-specific."})
         for clip in track.clips:
-            if clip.crop or clip.fit != "contain" or clip.opacity != 1 or clip.gain != 1 or clip.audio_stream:
-                issues.append({"item_id": clip.id, "feature": "clip_effects", "detail": "Crop, fit, opacity, gain and stream selection use SutraMotion metadata. Apply them manually or use the rendered MP4."})
+            if (clip.crop or clip.fit != "contain" or clip.opacity != 1 or clip.gain != 1 or clip.audio_stream
+                    or clip.fade_in_ms or clip.fade_out_ms or clip.grade):
+                issues.append({"item_id": clip.id, "feature": "clip_effects", "detail": "Crop, fit, opacity, fades, color adjustments, gain and stream selection use SutraMotion metadata. Apply them manually or use the rendered MP4."})
             if clip.speed != 1:
                 issues.append({"item_id": clip.id, "feature": "speed", "detail": "Constant speed uses OTIO LinearTimeWarp. Verify support in the receiving editor."})
     return issues
@@ -308,7 +310,8 @@ def _import_track(raw: dict, kind: Literal["video", "audio"], media_map: dict[st
         original = clip_data.get("original_source_duration_ms")
         if type(original) is int and round(Fraction(original) / Fraction(str(speed))) == duration_ms:
             source_duration = original
-        controls = {field: clip_data[field] for field in ("gain", "fit", "opacity", "crop", "audio_stream") if field in clip_data}
+        controls = {field: clip_data[field] for field in ("gain", "fit", "opacity", "crop", "audio_stream",
+                                                         "fade_in_ms", "fade_out_ms", "grade") if field in clip_data}
         if not native and kind == "video":
             controls["gain"] = 0
         clip = Clip(id=_id(clip_data), asset_id=asset_id, start_ms=cursor, source_in_ms=source_ms,
@@ -365,9 +368,9 @@ def import_otio(
         parent = next((item for item in tracks if item.kind == "video" and item.id == parent_id), None)
         if parent is None:
             raise ValueError("An OTIO source audio track has lost its associated video track")
-        inherited = [clip.model_dump(exclude={"id"}) for clip in parent.clips
+        inherited = [clip.model_dump(exclude={"id", "grade"}) for clip in parent.clips
                      if assets.get(clip.asset_id, {}).get("has_audio") and clip.gain > 0]
-        received = [clip.model_dump(exclude={"id"}) for clip in overlay.clips]
+        received = [clip.model_dump(exclude={"id", "grade"}) for clip in overlay.clips]
         active = not parent.muted and (parent.solo or not any(
             item.kind == parent.kind and item.solo and not item.muted for item in tracks
         ))

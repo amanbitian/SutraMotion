@@ -274,6 +274,35 @@ class Store:
             raise ValueError("Editor export quota or available disk space would be exceeded")
         return budget
 
+    def add_derived(self, project_id: str, job_id: str, output: Path, original: dict, treatment: dict) -> str:
+        """Register a job-owned derived copy while retaining the original asset and its rights."""
+        target = self.path(f"asset-{job_id}.mp4")
+        metadata = media.inspect(output)
+        digest = media.sha256(output)
+        size = output.stat().st_size
+        thumbnail_path = self.path(f"thumbnail-{job_id}.jpg")
+        metadata.update(derived_from=original["id"], stabilization=treatment,
+                        thumbnail=media.thumbnail(output, thumbnail_path, metadata))
+        quota = int(os.environ.get("SUTRAMOTION_EDITOR_QUOTA_BYTES", str(50 * 1024**3)))
+        source_limit = int(os.environ.get("SUTRAMOTION_EDITOR_MAX_FILE_BYTES", str(12 * 1024**3)))
+        with closing(self.queue.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            duplicate = db.execute("SELECT id FROM editor_assets WHERE project_id=? AND sha256=?", (project_id, digest)).fetchone()
+            if duplicate:
+                thumbnail_path.unlink(missing_ok=True)
+                return duplicate["id"]
+            used = db.execute("SELECT (SELECT coalesce(sum(bytes),0) FROM editor_assets) + "
+                              "(SELECT coalesce(sum(bytes),0) FROM editor_uploads WHERE NOT EXISTS("
+                              "SELECT 1 FROM editor_job_results WHERE job_id=editor_uploads.job_id))").fetchone()[0]
+            if size > source_limit or used + size > quota:
+                raise Conflict("The stabilized copy would exceed the project media quota")
+            checkpoint()
+            output.replace(target)
+            name = f"{Path(original['name']).stem[:175]} (stabilized).mp4"
+            db.execute("INSERT INTO editor_assets VALUES(?,?,?,?,?,?,?,?,?)",
+                       (job_id, project_id, name, ".mp4", size, digest, original["license"], json.dumps(metadata), now()))
+        return job_id
+
     def ingest(self, project_id: str, upload_id: str) -> dict:
         with closing(self.queue.connect()) as db:
             row = self.upload_row(db, project_id, upload_id)
@@ -312,10 +341,57 @@ class Store:
             timeline = self.timeline(db, project_id, expected)
             assets = self.assets(db, project_id)
             asset_id = options.get("asset_id")
-            if kind in {"analyze", "transcribe", "beats"} and asset_id not in assets:
+            if kind in {"transcribe", "beats"} and asset_id not in assets:
                 raise ValueError("Select a valid project asset")
-            if kind == "analyze" and assets[asset_id]["kind"] != "video":
-                raise ValueError("Visual highlight analysis requires a video asset")
+            if kind == "stabilize" and assets.get(asset_id, {}).get("kind") != "video":
+                raise ValueError("Select a video asset to stabilize")
+            source_job = options.get("source_job_id")
+            if kind == "review":
+                source = db.execute("SELECT payload,kind,state FROM jobs WHERE id=? AND project_id=?",
+                                    (source_job, project_id)).fetchone()
+                if not source or source["kind"] != "editor_render" or source["state"] != "completed":
+                    raise ValueError("Select a completed final render from this editor project")
+                snapshot = json.loads(source["payload"])
+                if snapshot["revision"] != expected:
+                    raise Conflict("Render the current revision before requesting a repair draft")
+                if options.get("repair_gaps") and snapshot.get("backend") == "mlt":
+                    raise ValueError("Render the baseline with FFmpeg before requesting a repair draft")
+            elif source_job is not None or options.get("repair_gaps"):
+                raise ValueError("Baseline export and repair settings require a review job")
+            video_ids = list(dict.fromkeys([*([asset_id] if asset_id else []), *options.get("asset_ids", [])]))
+            if kind in {"analyze", "plan"}:
+                if len(video_ids) > 4:
+                    raise ValueError("Choose up to four video sources")
+                if any(assets.get(key, {}).get("kind") != "video" for key in video_ids):
+                    raise ValueError("Visual analysis requires video assets from this project")
+                if not video_ids and (kind == "analyze" or options.get("mode") != "model"):
+                    raise ValueError("Select one or more project videos")
+            source_ranges = options.get("source_ranges", {})
+            if source_ranges:
+                if (kind not in {"analyze", "plan"} or options.get("mode") == "model"
+                        or set(source_ranges) - set(video_ids)):
+                    raise ValueError("Select the corresponding flight sources and use motion rules for keep and reject ranges")
+                pinned = 0
+                for key, ranges in source_ranges.items():
+                    for items in ranges.values():
+                        previous = 0
+                        for left, right in sorted(items):
+                            if left < previous or right - left < 50 or right > assets[key]["duration_ms"]:
+                                raise ValueError("Flight ranges must be nonoverlapping, at least 50 ms and inside their source")
+                            previous = right
+                    pinned += sum(end - start for start, end in ranges["must_keep"])
+                    if any(left < end and right > start for start, end in ranges["must_keep"] for left, right in ranges["reject"]):
+                        raise ValueError("Keep and reject ranges cannot overlap")
+                if pinned > options.get("target_ms", 30_000):
+                    raise ValueError("Kept ranges exceed the output duration budget")
+            music_id = options.get("music_asset_id")
+            if music_id is not None and (kind != "plan" or options.get("mode") != "rules"
+                                         or assets.get(music_id, {}).get("kind") != "audio"):
+                raise ValueError("Choose an imported audio source for a rules highlight plan")
+            if options.get("encoder") == "vaapi" and (kind != "render" or options.get("backend") != "ffmpeg"):
+                raise ValueError("VAAPI is available for final FFmpeg renders")
+            if options.get("gpu_lane", "auto") != "auto" and options.get("encoder") != "vaapi":
+                raise ValueError("Select VAAPI before selecting a GPU assignment")
             if kind == "beats" and not assets[asset_id]["has_audio"]:
                 raise ValueError("Beat analysis requires a source with audio")
             if kind in {"preview", "render", "interchange"} and timeline.duration_ms == 0:
@@ -326,6 +402,18 @@ class Store:
                     raise ValueError("Preview range must fit inside the saved timeline")
             job_id = self.queue.enqueue(project_id, [], {**options, "revision": expected}, kind=job_kind, transaction=db)
         return self.job(project_id, actor, job_id)
+
+    def apply_review(self, project_id: str, actor: dict, job_id: str, expected: int) -> dict:
+        item = self.job(project_id, actor, job_id)
+        review = item["result"] or {}
+        if item["kind"] != "review" or review.get("state") != "repair_ready":
+            raise Conflict("The review has no verified repair draft")
+        if item["revision"] != expected:
+            raise Conflict("The repair draft belongs to a different revision")
+        artifact = self.path(f"job-{job_id}.mp4")
+        if not artifact.is_file() or media.sha256(artifact) != review["candidate_manifest"]["sha256"]:
+            raise Conflict("The repaired output has changed. Run the review again.")
+        return self.save(project_id, actor, expected, Timeline.model_validate(review["draft_timeline"]), "Applied verified repair")
 
     def jobs(self, project_id: str, actor: dict) -> list[dict]:
         with closing(self.queue.connect()) as db:
@@ -349,7 +437,7 @@ class Store:
         payload = json.loads(row["payload"])
         return {"id": row["id"], "kind": row["kind"].removeprefix("editor_"), "state": row["state"],
                 "revision": payload["revision"], "created_at": row["created_at"], "error": row["error"],
-                "asset_id": payload.get("asset_id"), "nodes": nodes,
+                "asset_id": payload.get("asset_id"), "asset_ids": payload.get("asset_ids", []), "nodes": nodes,
                 "result": json.loads(result[0]) if result and row["state"] == "completed" else None}
 
     def retry(self, project_id: str, actor: dict, job_id: str) -> dict:

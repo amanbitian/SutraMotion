@@ -18,6 +18,7 @@ FORMATS = {
     ".png": "png_pipe", ".jpg": "jpeg_pipe", ".jpeg": "jpeg_pipe", ".webp": "webp_pipe",
 }
 STILL_FORMATS = {"png_pipe", "jpeg_pipe", "webp_pipe"}
+DJI_TRACKS = {"dji meta", "dji dbgi"}
 
 
 def safe_input(path: Path) -> list[str]:
@@ -83,6 +84,8 @@ def inspect(path: Path) -> dict:
     rotation = round(raw_rotation) % 360 if isinstance(raw_rotation, (int, float)) and math.isfinite(raw_rotation) else 0
     if rotation in (90, 270):
         width, height = height, width
+    dji_tracks = sorted({label for stream in streams if stream.get("codec_type") == "data"
+                         if (label := stream.get("tags", {}).get("handler_name", "").lower()) in DJI_TRACKS})
     return {
         "kind": "image" if image else "video" if video else "audio",
         "duration_ms": duration, "width": width, "height": height,
@@ -92,6 +95,8 @@ def inspect(path: Path) -> dict:
         "color_transfer": main.get("color_transfer"),
         "audio_durations_ms": [stream_duration(stream, raw_duration) for stream in audio],
         "codec": main.get("codec_name"), "subtitle_streams": sum(s.get("codec_type") == "subtitle" for s in streams),
+        "camera_evidence": {"vendor_hint": "DJI" if dji_tracks else None, "data_tracks": dji_tracks,
+                            "decoded_gyro": False},
     }
 
 

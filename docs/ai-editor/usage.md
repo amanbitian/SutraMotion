@@ -6,6 +6,29 @@
 4. If your recording has speech, use the transcript job with a configured local backend, then review actual cue timing before placing captions. Manual caption entry works without models. For a short, choose portrait or square in Settings and use Crop or Cover where needed.
 5. Render a preview near the playhead, compare it to the source, and inspect the result. Queue the final MP4 or an editable interchange package. Download completed artifacts from **Jobs & exports**. Changing the timeline after queuing a job creates a new revision. Earlier job results remain associated with their original revision.
 
+### Ripple edits and multi-source highlights
+
+Select a clip and choose **Ripple trim** or **Ripple delete** to close the removed time across the timeline. Clips crossing the removed range preserve the source media on either side. Later audio, overlays, captions and markers follow the cut. Locked tracks block edits that would change their contents. The regular trim still leaves other timeline timings in place.
+
+The clip inspector also edits linear fade-in and fade-out lengths in output time. For piecewise speed changes, the typed `speed_segments` operation applies different constant speeds to adjoining source ranges. Its last boundary must match the clip’s original source out point. Inspect the resulting cut with a rendered preview.
+
+Open **Color adjustments** on a video clip to set brightness, contrast and saturation. Save the clip and render a preview to inspect the grade. Use `0`, `1`, and `1` to reset the three controls. FFmpeg applies these SDR controls during rendering. Portable timelines preserve the values as SutraMotion metadata and report that external editors may require manual recreation.
+
+In **Workflow**, select a primary video and up to three additional videos for a rules draft. Choose source order or score order. An optional imported audio asset makes a soundtrack bed and snaps eligible internal cut points to nearby measured onsets. The result reports the applied onsets, each selected asset ID and its source and output times. Enable **Use configured local vision** to rank the draft with decoded samples. The vision result reports which candidates were checked and whether any cuts changed.
+
+For a model plan, choose the whole timeline or a single clip. A blank timeline can start from the selected video assets and measured highlights. The director can perform bounded edits on its draft, then present the result for review before you apply it as a new revision.
+
+```text
+sutramotion editor queue PROJECT plan REVISION --mode rules --asset FLIGHT_A --source FLIGHT_B --music SOUNDTRACK --vision
+sutramotion editor queue PROJECT render REVISION --encoder vaapi --gpu-lane reel
+```
+
+The VAAPI option uses the assigned calibrated Linux lane. The completed export reports the actual encoder and any CPU fallback reason. See [setup](setup.md) for prerequisites.
+
+Open a final job’s review ranges to see sampled dark or quiet intervals and timeline sections with no active video clip. The same timestamps and inspected windows are in the export manifest.
+
+For keeps and rejects, optical stabilization, paired logs and the verified repair draft, see the [DJI and FPV workflow](fpv-workflow.md).
+
 Use `sutramotion editor --help` for the same store and queue from the CLI. The following uses a local file and a project ID printed by `create`.
 
 ```text

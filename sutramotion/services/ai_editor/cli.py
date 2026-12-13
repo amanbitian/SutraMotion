@@ -141,21 +141,31 @@ def import_otio(project: str, document: Path, media_map: Path, expected_revision
 def enqueue(project: str, kind: str, expected_revision: int, asset: str | None = None, brief: str | None = None,
             start_ms: int | None = None, end_ms: int | None = None, style: str = "cinematic",
             target_ms: int = 30_000, depth: str = "fast", provider: str = "faster-whisper", language: str = "auto",
-            clip: str | None = None, translate: bool = False, vision: bool = False, backend: str = "ffmpeg") -> None:
-    """Queue analyze, plan, transcribe, beats, preview, render, or interchange for the shared worker."""
+            clip: str | None = None, translate: bool = False, vision: bool = False, backend: str = "ffmpeg",
+            source: list[str] | None = None,
+            music: str | None = None, chronological: bool = True, mode: str | None = None,
+            encoder: str = "cpu", gpu_lane: str = "auto", source_job: str | None = None, repair_gaps: bool = False,
+            strength: str = "light", crop_percent: int = 4, allow_8bit: bool = False,
+            flight_ranges: Path | None = None) -> None:
+    """Queue analysis, stabilization, editing, preview, export or review with the shared worker."""
     from sutramotion.api.routes.ai_editor import QueueJob
 
     with local() as (store, actor):
+        ranges = json.loads(flight_ranges.read_text(encoding="utf-8")) if flight_ranges else {}
         request = QueueJob.model_validate({"kind": kind, "expected_revision": expected_revision, "asset_id": asset,
                                            "clip_id": clip, "brief": brief, "start_ms": start_ms, "end_ms": end_ms,
                                            "style": style, "target_ms": target_ms, "depth": depth, "provider": provider,
-                                           "language": language, "translate": translate, "vision": vision, "backend": backend})
+                                           "language": language, "translate": translate, "vision": vision, "backend": backend,
+                                           "asset_ids": source or [], "music_asset_id": music, "chronological": chronological,
+                                           "mode": mode, "encoder": encoder, "gpu_lane": gpu_lane,
+                                           "source_job_id": source_job, "repair_gaps": repair_gaps, "strength": strength,
+                                           "crop_percent": crop_percent, "allow_8bit": allow_8bit, "source_ranges": ranges})
         if kind != "preview" and (start_ms is not None or end_ms is not None):
             raise ValueError("Select a range for preview jobs only")
         if backend == "mlt" and kind != "render":
             raise ValueError("MLT is supported for compatible final renders only")
         options = request.model_dump(exclude={"kind", "expected_revision"}, exclude_none=True)
-        if kind == "plan":
+        if kind == "plan" and mode is None:
             options["mode"] = "model" if brief else "rules"
         emit(store.enqueue(project, actor, request.kind, expected_revision, options))
 
@@ -171,7 +181,47 @@ def status(project: str, job: str | None = typer.Argument(None)) -> None:
         if item["state"] == "completed" and item["kind"] in {"preview", "render", "interchange"}:
             extension = "zip" if item["kind"] == "interchange" else "mp4"
             item["local_artifact"] = str(store.path(f"job-{job}.{extension}"))
+        if item["state"] == "completed" and item["kind"] == "review":
+            extension = "mp4" if item["result"].get("state") == "repair_ready" else "json"
+            item["local_artifact"] = str(store.path(f"job-{job}.{extension}"))
         emit(item)
+
+
+@editor.command("apply-review")
+def apply_review(project: str, job: str, expected_revision: int) -> None:
+    """Apply a verified repair draft as a new revision."""
+    with local() as (store, actor):
+        emit(store.apply_review(project, actor, job, expected_revision))
+
+
+@editor.command("align-flight-log")
+def align_flight_log(project: str, asset: str, log: Path, offset_ms: int = 0,
+                     optical_start_ms: int | None = None, optical_end_ms: int | None = None) -> None:
+    """Align an authorized CSV or GPX log, optionally comparing actual video motion to gyro activity."""
+    from sutramotion.services.ai_editor.fpv_telemetry import measure_optical_motion
+    from sutramotion.services.ai_editor.jobs import checked_source
+    from sutramotion.services.ai_editor.telemetry import align_telemetry, read_telemetry
+
+    with local() as (store, actor):
+        project_row = store.get(project, actor)
+        item = next((value for value in project_row["assets"] if value["id"] == asset and value["kind"] == "video"), None)
+        if item is None:
+            raise ValueError("Choose a video asset in this project")
+        motion = None
+        unavailable = None
+        if optical_start_ms is not None or optical_end_ms is not None:
+            if optical_start_ms is None or optical_end_ms is None or not 0 <= optical_start_ms < optical_end_ms <= item["duration_ms"]:
+                raise ValueError("Choose an optical sample range within the selected asset")
+            source_path = checked_source(store, item)
+            try:
+                motion = measure_optical_motion(source_path, start_ms=optical_start_ms, end_ms=optical_end_ms)
+            except RuntimeError:
+                unavailable = {"state": "unavailable", "reason": "Optical sampling could not run. The manual offset is retained."}
+        report = align_telemetry(read_telemetry(log), video_duration_ms=item["duration_ms"], offset_ms=offset_ms,
+                                 optical_motion=motion)
+        if unavailable:
+            report["alignment"]["motion_evidence"] = unavailable
+        emit(report)
 
 
 @editor.command()

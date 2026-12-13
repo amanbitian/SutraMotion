@@ -367,6 +367,21 @@ def list_jobs(user=Depends(current_user)):
     alive=worker_running(queue) if any(row["state"]=="queued" for row in rows) else True
     return [{**row,"eta":left.get(row["id"]),"tokens":spent.get(row["project_id"]),"worker":alive} for row in rows]
 
+@router.get("/queue")
+def queue_board(user=Depends(current_user)):
+    root,db_path,_=context();from sutramotion.jobs.queue import JobQueue;from sutramotion.jobs import ordering
+    return ordering.board(root,JobQueue(db_path))
+
+class JobMove(BaseModel):
+    to:str
+
+@router.post("/jobs/{job_id}/move")
+def move_job(job_id:str,body:JobMove,user=Depends(require_role("producer")),csrf=Depends(check_csrf)):
+    _,db_path,_=context();from sutramotion.jobs.queue import JobQueue;from sutramotion.jobs import ordering
+    try:order=ordering.move(JobQueue(db_path),job_id,body.to)
+    except ValueError as exc:raise HTTPException(409,str(exc)) from exc
+    return {"order":order}
+
 @router.get("/jobs/{job_id}")
 def get_job(job_id:str,user=Depends(current_user)):
     root,db_path,_=context();from sutramotion.jobs.queue import JobQueue;from sutramotion.jobs import eta

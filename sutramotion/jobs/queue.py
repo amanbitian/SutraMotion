@@ -7,7 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 EDITOR_JOB_KINDS = frozenset({"editor_ingest", "editor_preview", "editor_render", "editor_analyze",
-                              "editor_plan", "editor_transcribe", "editor_interchange", "editor_beats"})
+                              "editor_plan", "editor_transcribe", "editor_interchange", "editor_beats",
+                              "editor_review", "editor_stabilize"})
 
 
 class JobQueue:

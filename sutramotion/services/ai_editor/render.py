@@ -11,6 +11,13 @@ from fractions import Fraction
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from sutramotion.gpu.editor_video import (
+    Encoder,
+    Encoding,
+    Lane,
+    encode_graph,
+    video_role,
+)
 from sutramotion.jobs.worker import JobRejected
 from sutramotion.media.ffmpeg import run_ffmpeg
 from sutramotion.media.loudness import measure
@@ -18,7 +25,7 @@ from sutramotion.services.ai_editor import media
 from sutramotion.services.ai_editor.store import write_json
 from sutramotion.services.ai_editor.timeline import Clip, Cue, Profile, Timeline
 
-RENDER_VERSION = 5
+RENDER_VERSION = 7
 
 
 @dataclass(frozen=True)
@@ -27,6 +34,7 @@ class Span:
     start: int
     end: int
     source_ms: int
+    clip_offset_ms: int
 
 
 def seconds(ms: float) -> str:
@@ -39,7 +47,7 @@ def spans(timeline: Timeline, left: int, right: int):
             begin, end = max(left, clip.start_ms), min(right, clip.end_ms)
             if begin < end:
                 source_ms = clip.source_in_ms + round((begin - clip.start_ms) * Fraction(str(clip.speed)))
-                yield track.kind, Span(clip, begin - left, end - left, source_ms)
+                yield track.kind, Span(clip, begin - left, end - left, source_ms, begin - clip.start_ms)
 
 
 def atempo(speed: float) -> list[str]:
@@ -51,6 +59,28 @@ def atempo(speed: float) -> list[str]:
         factors.append("atempo=.5")
         speed *= 2
     return [*factors, f"atempo={speed:.9f}"]
+
+
+def fades(span: Span, *, audio: bool) -> list[str]:
+    """Evaluate fade timing against the original clip clock, including sliced previews."""
+    clip = span.clip
+    if not (clip.fade_in_ms or clip.fade_out_ms):
+        return []
+    if audio:
+        # All inputs were already resampled to exactly 48 kHz.
+        filters = ["asettb=1/48000", f"asetpts=N+{span.clip_offset_ms * 48}"]
+        effect, modifier = "afade", "curve=tri"
+    else:
+        filters = ["settb=AVTB", f"setpts=PTS-STARTPTS+{span.clip_offset_ms * 1000}"]
+        effect, modifier = "fade", "alpha=1"
+    if clip.fade_in_ms:
+        filters.append(f"{effect}=t=in:st=0:d={seconds(clip.fade_in_ms)}:{modifier}")
+    if clip.fade_out_ms:
+        start = seconds(clip.duration_ms - clip.fade_out_ms)
+        filters.append(f"{effect}=t=out:st={start}:d={seconds(clip.fade_out_ms)}:{modifier}")
+    if audio:
+        filters.append("asetpts=N")
+    return filters
 
 
 def caption_time(ms: int, separator: str = ".") -> str:
@@ -116,8 +146,19 @@ def compile_graph(timeline: Timeline, assets: dict, source: Callable[[dict], Pat
                         f"scale={width}:{height}:force_original_aspect_ratio={ratio}:force_divisible_by=2"]
             if clip.fit == "cover":
                 filters += [f"crop={width}:{height}"]
-            filters += ["format=yuva420p", "fps=" + str(fps), f"tpad=stop_mode=clone:stop_duration={duration}",
-                        f"trim=duration={duration}", f"setpts=PTS-STARTPTS+{seconds(span.start)}/TB"]
+            filters.append("format=yuva420p")
+            if clip.grade:
+                grade = clip.grade
+                # Preserve alpha and leave channels at their original values when their controls are neutral.
+                channels = []
+                if grade.brightness != 0 or grade.contrast != 1:
+                    channels.append(f"y=(val-125.5)*{grade.contrast:.9f}+125.5+{grade.brightness * 219:.9f}")
+                if grade.saturation != 1:
+                    chroma = f"(val-128)*{grade.saturation:.9f}+128"
+                    channels.extend([f"u={chroma}", f"v={chroma}"])
+                filters.append("lutyuv=" + ":".join(channels))
+            filters += ["fps=" + str(fps), f"tpad=stop_mode=clone:stop_duration={duration}",
+                        f"trim=duration={duration}", *fades(span, audio=False), f"setpts=PTS-STARTPTS+{seconds(span.start)}/TB"]
             if clip.opacity != 1:
                 filters += [f"colorchannelmixer=aa={clip.opacity:.9f}", "format=yuva420p"]
             graph += [f"[{index}:{asset['video_index']}]{','.join(filters)}[v{index}]",
@@ -129,8 +170,10 @@ def compile_graph(timeline: Timeline, assets: dict, source: Callable[[dict], Pat
                 and (not audio_lengths or audio_lengths[clip.audio_stream] > span.source_ms)):
             filters = [f"atrim=duration={seconds(source_length)}", "asetpts=PTS-STARTPTS", *atempo(clip.speed),
                        "aresample=48000", "aformat=sample_fmts=fltp:channel_layouts=stereo",
-                       f"volume={clip.gain:.9f}", f"apad,atrim=duration={duration}",
-                       f"adelay={span.start}:all=1", f"apad,atrim=duration={length}"]
+                       f"volume={clip.gain:.9f}", f"apad,atrim=duration={duration}", *fades(span, audio=True),
+                       # Some retimed inputs leave FFmpeg's synthetic delay packets without valid PTS.
+                       # The sample count includes the inserted silence and gives each packet a continuous clock.
+                       f"adelay={span.start}:all=1", "asetpts=N/SR/TB", f"apad,atrim=duration={length}"]
             graph += [f"[{index}:a:{clip.audio_stream}]{','.join(filters)}[a{index}]"]
             audio.append(f"[a{index}]")
     if has_captions:
@@ -167,13 +210,16 @@ def verify(path: Path, profile: Profile, duration_ms: int, audio: bool, timeout:
                 "codec": info["codec"], "true_peak_db": peak if math.isfinite(peak) else None,
                 "integrated_lufs": integrated if math.isfinite(integrated) else None}
     except (RuntimeError, ValueError, TypeError) as exc:
-        raise JobRejected("CPU export did not pass media verification") from exc
+        raise JobRejected("FFmpeg export did not pass media verification") from exc
 
 
 def render(timeline: Timeline, assets: dict, source: Callable[[dict], Path], output: Path, cache: Path,
            *, preview: bool, start_ms: int | None = None, end_ms: int | None = None,
            max_bytes: int = 12 * 1024**3,
-           progress: Callable[[float], None] = lambda value: None) -> dict:
+           progress: Callable[[float], None] = lambda value: None,
+           root: Path | None = None, encoder: Encoder = "cpu", gpu_lane: Lane = "auto") -> dict:
+    if encoder == "vaapi" and preview:
+        raise ValueError("Leased VAAPI is available for final FFmpeg exports. Previews use the CPU.")
     timeline.check_assets(assets)
     left, right = start_ms or 0, timeline.duration_ms if end_ms is None else end_ms
     if preview and end_ms is None:
@@ -185,6 +231,7 @@ def render(timeline: Timeline, assets: dict, source: Callable[[dict], Path], out
         scale = min(1, 640 / max(profile.width, profile.height))
         profile = profile.model_copy(update={"width": max(2, round(profile.width * scale / 2) * 2),
                                              "height": max(2, round(profile.height * scale / 2) * 2)})
+    role = video_role(gpu_lane, portrait=profile.height > profile.width)
     cues = [cue for track in timeline.active_tracks() for cue in track.cues if cue.end_ms > left and cue.start_ms < right]
     selected = {span.clip.asset_id for _, span in spans(timeline, left, right)}
     ffmpeg = run_ffmpeg(["-version"], timeout=5).stdout.splitlines()[0]
@@ -192,13 +239,16 @@ def render(timeline: Timeline, assets: dict, source: Callable[[dict], Path], out
     for key in sorted(selected):
         if media.sha256(source(assets[key])) != hashes[key]:
             raise ValueError("An original no longer matches its import checksum. Reimport it as a new asset.")
-    signatures = [(kind, span.clip.model_dump(exclude={"id"}), span.start, span.end, span.source_ms)
+    signatures = [(kind, span.clip.model_dump(exclude={"id"} if span.clip.grade else {"id", "grade"}),
+                   span.start, span.end, span.source_ms, span.clip_offset_ms)
                   for kind, span in spans(timeline, left, right)]
     identity = [RENDER_VERSION, ffmpeg, preview, profile.model_dump(), right - left, signatures, hashes,
                 [(max(cue.start_ms, left) - left, min(cue.end_ms, right) - left, cue.text) for cue in cues]]
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     cached = cache / (key + ".mp4")
     cached_report = cached.with_suffix(".json")
+    # An opt-in request must reach the current lease decision even when a CPU rendition is cached.
+    use_cache = encoder == "cpu"
     timeout = min(7200, max(90, (right - left) * .025))
     estimate = max(32 * 1024**2, (right - left) * profile.width * profile.height // 10000)
     if shutil.disk_usage(output.parent).free < estimate + 64 * 1024**2:
@@ -208,7 +258,7 @@ def render(timeline: Timeline, assets: dict, source: Callable[[dict], Path], out
         staged = folder / "video.mp4"
         report = {}
         progress(.12)
-        if cached.is_file() and cached_report.is_file() and cached.stat().st_size <= max_bytes:
+        if use_cache and cached.is_file() and cached_report.is_file() and cached.stat().st_size <= max_bytes:
             report = json.loads(cached_report.read_text(encoding="utf-8"))
             if report["sha256"] == media.sha256(cached):
                 shutil.copyfile(cached, staged)
@@ -223,23 +273,44 @@ def render(timeline: Timeline, assets: dict, source: Callable[[dict], Path], out
             major = ffmpeg.split()[2].lstrip("n").split(".")[0]
             graph_option = "-filter_complex_script" if major.isdecimal() and int(major) < 7 else "-/filter_complex"
             audio_options = ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k"] if audio else ["-an"]
-            run_ffmpeg([*args, graph_option, "graph.txt", "-map", "[vout]", *audio_options,
-                        "-t", seconds(right - left), "-c:v", "libx264", "-preset", "veryfast" if preview else "fast",
-                        "-crf", "25" if preview else "19", "-threads", "3", "-pix_fmt", "yuv420p",
-                        "-map_metadata", "-1", "-movflags", "+faststart", "-fs", str(max_bytes), "video.mp4"],
-                       cwd=folder, timeout=timeout)
-            if staged.stat().st_size > max_bytes:
-                raise ValueError("Export output reached its disk quota")
+            cpu_options = ["-c:v", "libx264", "-preset", "veryfast" if preview else "fast",
+                           "-crf", "25" if preview else "19", "-threads", "3", "-pix_fmt", "yuv420p"]
+            output_options = ["-t", seconds(right - left), "-map_metadata", "-1", "-movflags", "+faststart",
+                              "-fs", str(max_bytes), staged.name]
+
+            def encode(requested: Encoder) -> Encoding:
+                return encode_graph(root=root, work=folder, inputs=args, graph_option=graph_option,
+                                    audio_options=audio_options, cpu_options=cpu_options, output_options=output_options,
+                                    encoder=requested, role=role, timeout=timeout)
+
+            def verify_output() -> dict:
+                if not staged.is_file():
+                    raise JobRejected("FFmpeg did not produce an output file")
+                if staged.stat().st_size > max_bytes:
+                    raise JobRejected("Export output reached its disk quota")
+                return verify(staged, profile, right - left, audio, timeout)
+
+            encoding = encode(encoder)
             progress(.72)
-            report = {**verify(staged, profile, right - left, audio, timeout), "sha256": media.sha256(staged)}
-            cache.mkdir(exist_ok=True)
-            # The shared worker serializes renders. Only keep a bounded number of cache entries.
-            cached_entries = sorted(cache.glob("*.mp4"), key=lambda path: path.stat().st_mtime)
-            while len(cached_entries) >= 16:
-                stale = cached_entries.pop(0)
-                stale.unlink(missing_ok=True)
-                stale.with_suffix(".json").unlink(missing_ok=True)
-            if staged.stat().st_size <= 512 * 1024**2 and shutil.disk_usage(output.parent).free > staged.stat().st_size + 64 * 1024**2:
+            try:
+                verified = verify_output()
+            except JobRejected:
+                if encoding.gpu_uuid is None:
+                    raise
+                encode("cpu")
+                encoding = Encoding("vaapi", role=role, reason="Hardware output failed media verification.")
+                verified = verify_output()
+            report = {**verified, **encoding.report(), "sha256": media.sha256(staged)}
+            output_size = staged.stat().st_size
+            if (use_cache and output_size <= 512 * 1024**2
+                    and shutil.disk_usage(output.parent).free > output_size + 64 * 1024**2):
+                cache.mkdir(exist_ok=True)
+                # The shared worker serializes renders. Only keep a bounded number of cache entries.
+                cached_entries = sorted(cache.glob("*.mp4"), key=lambda path: path.stat().st_mtime)
+                while len(cached_entries) >= 16:
+                    stale = cached_entries.pop(0)
+                    stale.unlink(missing_ok=True)
+                    stale.with_suffix(".json").unlink(missing_ok=True)
                 shutil.copyfile(staged, cached)
                 write_json(cached_report, report)
             cache_hit = False
@@ -251,6 +322,6 @@ def render(timeline: Timeline, assets: dict, source: Callable[[dict], Path], out
                 (folder / f"captions.{extension}").replace(output.with_suffix("." + extension))
         staged.replace(output)
     progress(1)
-    return {**report, "backend": "ffmpeg-cpu", "ffmpeg": ffmpeg, "cache_hit": cache_hit, "cache_key": key,
+    return {**report, "ffmpeg": ffmpeg, "cache_hit": cache_hit, "cache_key": key if use_cache else None,
             "source_checksums": hashes, "range": {"start_ms": left, "end_ms": right},
             "captions": bool(cues), "bytes": output.stat().st_size}

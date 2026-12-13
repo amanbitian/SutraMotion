@@ -78,6 +78,79 @@ def job(client, store, url, kind, revision, **options):
     return client.get(f"{url}/jobs/{job_id}").json()
 
 
+def test_project_export_review_drafts_and_applies_only_to_its_revision(studio, tmp_path):
+    client, store = studio
+    source = tmp_path / "flight.mp4"
+    run_ffmpeg(["-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=2", "-c:v", "libx264", "-threads", "2", str(source)], timeout=15)
+    project, url = create(client, "Flight export review")
+    asset = upload(client, store, url, source)
+    timeline = project["timeline"]
+    timeline["profile"] = {"width": 320, "height": 180, "fps": 25}
+    timeline["tracks"][0]["clips"] = [{"id": "first", "asset_id": asset, "start_ms": 0, "source_out_ms": 1000},
+                                      {"id": "second", "asset_id": asset, "start_ms": 1800, "source_in_ms": 1000,
+                                       "source_out_ms": 2000}]
+    assert client.post(f"{url}/revisions", json={"expected_revision": 0, "timeline": timeline}).status_code == 201
+    baseline = job(client, store, url, "render", 1)
+    assert baseline["result"]["duration_ms"] == 2800
+    audited = job(client, store, url, "review", 1, source_job_id=baseline["id"])
+    assert audited["result"]["state"] == "review_only"
+    assert client.get(f"{url}/jobs/{audited['id']}/media").status_code == 404
+    repair = job(client, store, url, "review", 1, source_job_id=baseline["id"], repair_gaps=True)
+    assert repair["result"]["state"] == "repair_ready"
+    assert repair["result"]["candidate_manifest"]["duration_ms"] == 2000
+    assert client.get(url).json()["revision"] == 1
+    assert client.get(f"{url}/jobs/{repair['id']}/media", headers={"Range": "bytes=0-63"}).status_code == 206
+    apply_url = f"{url}/jobs/{repair['id']}/apply-review"
+    assert client.post(apply_url, json={"expected_revision": 1}).status_code == 201
+    assert client.get(url).json()["timeline"]["tracks"][0]["clips"][1]["start_ms"] == 1000
+    assert client.post(apply_url, json={"expected_revision": 1}).status_code == 409
+
+
+def test_flight_ranges_and_recorded_overlay_use_project_asset_timing(studio, tmp_path):
+    client, store = studio
+    source = tmp_path / "logflight.mp4"
+    run_ffmpeg(["-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=4", "-c:v", "libx264", "-threads", "2", str(source)], timeout=15)
+    project, url = create(client, "Flight log overlay")
+    asset = upload(client, store, url, source)
+    bad = {asset: {"must_keep": [[0, 1000]], "reject": [[500, 1500]]}}
+    assert client.post(f"{url}/jobs", json={"kind": "plan", "expected_revision": 0, "asset_id": asset,
+                                          "source_ranges": bad}).status_code == 422
+    plan = job(client, store, url, "plan", 0, asset_id=asset, target_ms=1800,
+               source_ranges={asset: {"must_keep": [[1000, 1800]], "reject": [[2300, 4000]]}})["result"]
+    pin = next(item for item in plan["highlight_map"] if item["label"] == "must_keep")
+    assert (pin["source_start_ms"], pin["source_end_ms"]) == (1000, 1800)
+    assert all(item["source_end_ms"] <= 2300 for item in plan["highlight_map"])
+    timeline = project["timeline"]
+    timeline["tracks"][0]["clips"] = [{"id": "flight", "asset_id": asset, "start_ms": 500,
+                                      "source_in_ms": 1000, "source_out_ms": 3500, "speed": .5}]
+    assert client.post(f"{url}/revisions", json={"expected_revision": 0, "timeline": timeline}).status_code == 201
+    log = "time_ms,speed_mps,altitude_m,latitude,longitude\n0,1,12,2,3\n1000,4,14,8,9\n2000,5,15,4,2\n"
+    response = client.post(f"{url}/telemetry", json={"asset_id": asset, "format": "csv", "document": log,
+                          "clip_id": "flight", "expected_revision": 1, "overlay_fields": ["speed_mps", "altitude_m"]})
+    assert response.status_code == 200, response.text
+    draft = response.json()
+    assert "latitude" not in draft["field_units"] and "longitude" not in draft["field_units"]
+    first = draft["overlay_timeline"]["tracks"][-1]["cues"][0]
+    assert first["start_ms"] == 500 and "Speed 14.4 km/h" in first["text"]
+    assert client.get(url).json()["revision"] == 1
+
+
+def test_cross_flight_selection_preserves_user_pins_and_explains_repeat_suppression():
+    from sutramotion.services.ai_editor.director import select_flights
+
+    signature = {"hashes": ["aaaaaaaaaaaaaaaa", "6666666666666666", "cccccccccccccccc"],
+                 "light": [.4, .5, .6], "sample_range_ms": [0, 2000]}
+    shot = {"source_start_ms": 0, "source_end_ms": 2000, "label": "steady_footage",
+            "evidence": {"comparison_signature": signature}}
+    pin = {"source_start_ms": 2000, "source_end_ms": 2700, "label": "must_keep", "score": None}
+    reports = {"one": {"highlights": [{**shot, "score": 75}]}, "two": {"highlights": [{**shot, "score": 70}, pin]}}
+    rejected = []
+    selected = select_flights(reports, 2700, chronological=True, duplicates=rejected)
+    assert [(clip["asset_id"], clip["source_start_ms"], clip["source_end_ms"]) for clip in selected] == [
+        ("one", 0, 2000), ("two", 2000, 2700)]
+    assert rejected[0]["asset_id"] == "two" and rejected[0]["similar_to_asset_id"] == "one"
+
+
 @pytest.mark.slow
 def test_cpu_silent_and_captioned_video_through_api(studio, tmp_path):
     client, store = studio
@@ -103,6 +176,8 @@ def test_cpu_silent_and_captioned_video_through_api(studio, tmp_path):
     assert response.status_code == 201, response.text
     exported = job(client, store, url, "render", 1)
     assert exported["result"]["full_decode"] and not exported["result"]["has_audio"]
+    assert exported["result"]["inspection"]["state"] == "sampled"
+    assert not exported["result"]["inspection"]["audio_checked"]
     cached = job(client, store, url, "render", 1)
     assert cached["result"]["sha256"] == exported["result"]["sha256"] and cached["result"]["cache_hit"]
     response = client.get(f"{url}/jobs/{exported['id']}/media", headers={"Range": "bytes=0-63"})
@@ -237,6 +312,100 @@ def test_director_rejects_unknown_ids_and_repairs_in_scope(monkeypatch):
     assert timeline.tracks[0].clips[0].source_in_ms == 100
 
 
+def test_ripple_trim_shifts_and_splits_linked_tracks():
+    from sutramotion.services.ai_editor.operations import RippleTrim, apply
+    from sutramotion.services.ai_editor.timeline import Timeline
+
+    doc = {"tracks": [
+        {"id": "main", "name": "Main cut", "kind": "video", "clips": [
+            {"id": "a", "asset_id": "v", "start_ms": 0, "source_out_ms": 5000},
+            {"id": "b", "asset_id": "v", "start_ms": 5000, "source_in_ms": 5000, "source_out_ms": 10000}]},
+        {"id": "overlay", "name": "Overlay", "kind": "video", "clips": [
+            {"id": "overlay-1", "asset_id": "v", "start_ms": 2500, "source_out_ms": 4500}]},
+        {"id": "audio", "name": "Audio", "kind": "audio", "clips": [
+            {"id": "bed", "asset_id": "sound", "start_ms": 0, "source_out_ms": 10000}]},
+        {"id": "captions", "name": "Captions", "kind": "caption", "cues": [
+            {"id": "c1", "start_ms": 2500, "end_ms": 5500, "text": "Spanning cut"},
+            {"id": "c2", "start_ms": 5600, "end_ms": 6200, "text": "Next line"}]}],
+        "markers": [{"id": "m1", "time_ms": 4000, "label": "Inside cut"},
+                    {"id": "m2", "time_ms": 6000, "label": "Scene B"}]}
+    assets = {"v": {"kind": "video", "duration_ms": 10_000, "has_audio": False, "audio_streams": 0},
+              "sound": {"kind": "audio", "duration_ms": 10_000, "has_audio": True, "audio_streams": 1}}
+    timeline = Timeline.model_validate(doc)
+    action = RippleTrim(op="ripple_trim", clip_id="a", source_in_ms=0, source_out_ms=3000)
+    updated = apply(timeline, assets, [action])
+    assert timeline.duration_ms == 10_000
+    assert updated.duration_ms == 8000 and updated.tracks[0].clips[1].start_ms == 3000
+    assert [(c.start_ms, c.source_in_ms, c.source_out_ms) for c in updated.tracks[1].clips] == [(2500, 0, 500), (3000, 2500, 4500)]
+    assert [(c.start_ms, c.source_in_ms, c.source_out_ms) for c in updated.tracks[2].clips] == [(0, 0, 3000), (3000, 5000, 10000)]
+    assert [(c.start_ms, c.end_ms) for c in updated.tracks[3].cues] == [(2500, 3500), (3600, 4200)]
+    assert [m.time_ms for m in updated.markers] == [3000, 4000]
+    timeline.tracks[2].locked = True
+    with pytest.raises(ValueError, match="Unlock Audio"):
+        apply(timeline, assets, [action])
+    assert timeline.tracks[0].clips[1].start_ms == 5000
+
+
+def test_director_runs_multiple_typed_operations_on_draft(monkeypatch):
+    from sutramotion.services.ai_editor import director
+    from sutramotion.services.ai_editor.timeline import Clip, Timeline
+
+    timeline = Timeline()
+    timeline.tracks[0].clips = [Clip(id="a", asset_id="video", start_ms=0, source_out_ms=5000),
+                                Clip(id="b", asset_id="video", start_ms=5000, source_in_ms=5000, source_out_ms=10000)]
+    assets = {"video": {"kind": "video", "duration_ms": 10000, "audio_streams": 0, "has_audio": False}}
+    turns = iter([
+        {"summary": "Shorten the opening", "next_step": "continue", "edits": [
+            {"op": "ripple_trim", "clip_id": "a", "source_in_ms": 0, "source_out_ms": 3000}]},
+        {"summary": "The cut closes and gets a marker", "edits": [
+            {"op": "add_marker", "marker": {"id": "cut", "time_ms": 3000, "label": "Second shot"}}]},
+    ])
+
+    def respond(_provider, messages, _schema, **kwargs):
+        assert kwargs["role"] == "editor-director"
+        if len(messages) == 3:
+            status = json.loads(messages[-1]["content"])
+            assert status["tool_result"] == "accepted" and status["changed_clip_ids"] == ["a", "b"]
+            assert status["timeline"][0]["clips"][1]["start_ms"] == 3000
+        return json.dumps(next(turns))
+
+    monkeypatch.setattr(director, "request_structured", respond)
+    draft = director.model_plan(timeline, assets, "Ripple trim the first clip and mark the next shot", depth="professional", selected=None)
+    assert draft["operations"] == ["ripple_trim", "add_marker"]
+    assert Timeline.model_validate(draft["timeline"]).duration_ms == 8000
+    assert draft["timeline"]["markers"][0]["time_ms"] == 3000 and timeline.markers == []
+
+
+@pytest.mark.slow
+def test_multiflight_rules_plan_and_soundtrack_render(studio, tmp_path):
+    from sutramotion.services.ai_editor.director import select_flights
+    from sutramotion.services.ai_editor.timeline import Timeline
+
+    client, store = studio
+    _, url = create(client, "Multi-source edit")
+    first, second, music = (tmp_path / name for name in ("first.mp4", "second.mp4", "click.wav"))
+    for camera, pattern in ((first, "testsrc2"), (second, "smptebars")):
+        run_ffmpeg(["-f", "lavfi", "-i", f"{pattern}=size=320x180:rate=24:duration=6", "-c:v", "libx264",
+                    "-threads", "2", str(camera)], timeout=30)
+    run_ffmpeg(["-f", "lavfi", "-i", "aevalsrc=0.8*sin(2*PI*650*t)*lt(mod(t+0.07\\,0.5)\\,0.04):s=48000:d=6",
+                str(music)], timeout=30)
+    ids = [upload(client, store, url, path) for path in (first, second, music)]
+    planned = job(client, store, url, "plan", 0, mode="rules", asset_ids=ids[:2], target_ms=3000,
+                  music_asset_id=ids[-1])["result"]
+    assert {row["asset_id"] for row in planned["highlight_map"]} == set(ids[:2])
+    score_order = select_flights(planned["evidence"]["sources"], 3000, chronological=False)
+    assert [shot["score"] for shot in score_order] == sorted((shot["score"] for shot in score_order), reverse=True)
+    assert planned["evidence"]["music"]["onset_count"] > 2
+    assert planned["beat_cuts"] and planned["highlight_map"][0]["output_end_ms"] == planned["beat_cuts"][0]["beat_ms"]
+    timeline = planned["timeline"]
+    timeline["profile"] = {"width": 320, "height": 180, "fps": 24}
+    assert Timeline.model_validate(timeline).duration_ms <= 3000
+    saved = client.post(f"{url}/revisions", json={"expected_revision": 0, "timeline": timeline})
+    assert saved.status_code == 201, saved.text
+    final = job(client, store, url, "render", 1)["result"]
+    assert final["full_decode"] and final["has_audio"] and len(final["source_checksums"]) == 3
+
+
 def test_transcript_discarded_bad_word_timing():
     from sutramotion.services.ai_editor.speech import validate_cues
 
@@ -272,6 +441,14 @@ def test_vfr_rotation_and_disguised_playlist(studio, tmp_path):
     result = job(client, store, url, "render", 1)["result"]
     assert (result["fps"], result["width"], result["height"]) == (24, 180, 320)
     assert abs(result["duration_ms"] - 3200) <= 42 and result["full_decode"]
+    retimed = client.post(f"{url}/operations", json={"expected_revision": 1, "dry_run": False, "edits": [
+        {"op": "speed_segments", "clip_id": "first", "sections": [
+            {"source_out_ms": 1000, "speed": .5}, {"source_out_ms": 1800, "speed": 2}]}]})
+    assert retimed.status_code == 200, retimed.text
+    parts = retimed.json()["timeline"]["tracks"][0]["clips"]
+    assert [(clip["start_ms"], clip["speed"]) for clip in parts] == [(0, .5), (1600, 2)]
+    second_render = job(client, store, url, "render", 2)["result"]
+    assert second_render["duration_ms"] == 2000 and second_render["full_decode"]
 
     playlist = b"#EXTM3U\n#EXTINF:30,\nhttp://127.0.0.1:1/outside.mp4\n#EXT-X-ENDLIST\n"
     assert client.post(f"{url}/uploads", json={"name": "source.m3u8", "size": len(playlist)}).status_code == 422

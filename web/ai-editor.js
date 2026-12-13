@@ -152,6 +152,7 @@ function setControls() {
     $('#split-clip').disabled ||= !clip || track.locked || state.playhead <= clip.start_ms ||
         state.playhead >= clipEnd(clip);
     $('#delete-clip').disabled ||= !(clip || cue) || track.locked;
+    $('#show-ripple-delete').disabled ||= !clip || track.locked;
     $('#scrubber').disabled = !state.project;
 }
 
@@ -242,8 +243,6 @@ async function applyJob(job) {
             'Apply as new revision'));
         return;
     }
-    const asset = assetById(job.asset_id);
-    if (!asset) throw new Error('The source asset for this job is unavailable.');
     if (job.kind === 'analyze') {
         const highlights = job.result.highlights;
         if (!highlights?.length) return;
@@ -252,16 +251,21 @@ async function applyJob(job) {
             track = newTrack('video', `Highlights ${timeline.tracks.filter(row => row.name.startsWith('Highlights')).length + 1}`);
             let offset = 0;
             for (const range of highlights) {
-                track.clips.push({id: uid(), asset_id: asset.id, start_ms: offset,
+                const asset = assetById(range.asset_id ?? job.asset_id);
+                if (!asset) throw new Error('A source asset for these highlights is unavailable.');
+                const start = range.output_start_ms ?? offset;
+                track.clips.push({id: uid(), asset_id: asset.id, start_ms: start,
                     source_in_ms: range.source_start_ms, source_out_ms: range.source_end_ms, speed: 1,
                     fit: 'contain', opacity: 1, gain: 1});
-                offset += range.source_end_ms - range.source_start_ms;
+                offset = start + range.source_end_ms - range.source_start_ms;
             }
             timeline.tracks.push(track);
         });
         selectItem(track.id, track.clips[0].id);
     }
     if (job.kind === 'transcribe') {
+        const asset = assetById(job.asset_id);
+        if (!asset) throw new Error('The source asset for this job is unavailable.');
         const {clip} = selection();
         if (clip?.asset_id !== asset.id) throw new Error('Select a timeline clip from the transcribed source first.');
         await saveTimeline('Add transcript captions', timeline => {
@@ -319,12 +323,38 @@ async function submitDialog(form) {
             start_ms: milliseconds(data, 'start'), end_ms: milliseconds(data, 'end'),
         } : {});
     } else if (form.id === 'export-project') {
-        await enqueueJob('render', {backend: data.get('backend')});
+        const backend = data.get('backend');
+        await enqueueJob('render', backend === 'vaapi'
+            ? {backend: 'ffmpeg', encoder: 'vaapi', gpu_lane: data.get('gpu_lane')}
+            : {backend});
+    } else if (form.id === 'ripple-trim' || form.id === 'ripple-delete') {
+        const trim = form.id === 'ripple-trim';
+        const edit = {op: trim ? 'ripple_trim' : 'ripple_delete', clip_id: data.get('clip_id')};
+        if (trim) Object.assign(edit, {
+            source_in_ms: milliseconds(data, 'source-in'), source_out_ms: milliseconds(data, 'source-out'),
+        });
+        await saveEdit('/operations', trim ? 'Ripple trim' : 'Ripple delete', {edits: [edit], dry_run: false});
+    } else if (form.id === 'speed-sections') {
+        const edit = {op: 'speed_segments', clip_id: data.get('clip_id'), sections: [
+            {source_out_ms: milliseconds(data, 'source-split'), speed: Number(data.get('speed-before'))},
+            {source_out_ms: Number(data.get('source_end_ms')), speed: Number(data.get('speed-after'))},
+        ]};
+        await saveEdit('/operations', 'Set clip speed sections', {edits: [edit], dry_run: false});
     } else if (form.id === 'otio-import') {
         if (!(await importOtio(form))) return;
     } else if (form.id === 'telemetry-align') {
         await alignTelemetry(data);
         return;
+    } else if (form.id === 'verify-export') {
+        await enqueueJob('review', {source_job_id: data.get('job'), repair_gaps: data.has('repair-gaps'),
+            vision: data.has('critic')});
+    } else if (form.id === 'apply-flight-overlay') {
+        const draft = state.flightOverlay;
+        if (!draft || draft.project !== state.project.id || draft.revision !== state.project.revision) {
+            throw new Error('The timeline changed. Align the log again to build a current overlay.');
+        }
+        await saveTimeline('Add flight telemetry overlay', () => draft.timeline);
+        state.flightOverlay = null;
     } else if (form.id === 'add-review-note') {
         await api(projectPath('/review'), {method: 'POST', body: {revision: state.project.revision,
             time_ms: milliseconds(data, 'time'), body: data.get('body').trim()}});
@@ -349,14 +379,14 @@ async function renderDiagnostics() {
     root.textContent = 'Checking installed capabilities…';
     try {
         const result = await api(`${base}/capabilities`);
-        state.capabilities = result;
+        setCapabilities(result);
         const rows = [
             ...Object.entries(result.core || {}).map(([name, detail]) => [name, detail]),
             ...Object.entries(result.optional || {}).map(([name, detail]) => [name, detail]),
         ];
         root.innerHTML = rows.map(([name, detail]) => {
             const installed = typeof detail === 'object' && detail !== null ? detail.available : detail;
-            const status = installed ? 'Available' : 'Unavailable';
+            const status = installed === true ? 'Available' : installed === null ? 'Checked when queued' : 'Unavailable';
             return `<div class="edit-job"><div><h3>${escapeHTML(name)}</h3>
               ${detail?.detail ? `<small>${escapeHTML(detail.detail)}</small>` : ''}
               </div><span class="edit-muted">${status}</span></div>`;
@@ -366,8 +396,14 @@ async function renderDiagnostics() {
     }
 }
 
+function setCapabilities(capabilities) {
+    state.capabilities = capabilities;
+    updateVisionControls($('#workflow-form'));
+}
+
 function watchJob(job) {
-    if (!job || job.state !== 'completed' || !['preview', 'render'].includes(job.kind)) return;
+    if (!job || job.state !== 'completed' || (!['preview', 'render'].includes(job.kind) &&
+        !(job.kind === 'review' && job.result?.state === 'repair_ready'))) return;
     state.renderId = job.id;
     state.view = 'render';
     setPlayhead(job.result?.range?.start_ms ?? job.result?.start_ms ?? 0, false);
@@ -417,15 +453,20 @@ function changeProject(project) {
 
 async function saveTimeline(label, mutate) {
     if (!state.project || state.saving || state.loading) return;
-    const previous = state.project.revision;
     const timeline = structuredClone(state.project.timeline);
     const updated = mutate(timeline) ?? timeline;
+    await saveEdit('/revisions', label, {timeline: updated});
+}
+
+async function saveEdit(endpoint, label, fields) {
+    if (!state.project || state.saving || state.loading) return;
+    const previous = state.project.revision;
     state.saving = true;
     $('#save-status').textContent = 'Saving…';
     setControls();
     try {
-        const result = await api(projectPath('/revisions'), {method: 'POST',
-            body: {expected_revision: previous, timeline: updated, label}});
+        const result = await api(projectPath(endpoint), {method: 'POST',
+            body: {...fields, expected_revision: previous, label}});
         mergeProject(result);
         if (result.revision !== previous) {
             state.undo.push(previous);
@@ -730,6 +771,42 @@ async function deleteSelection() {
     });
 }
 
+function showRippleTrim() {
+    const {track, clip} = selection();
+    if (!clip || track.locked) return;
+    const limits = {min: clip.source_in_ms / 1000, max: clip.source_out_ms / 1000};
+    showDialog('Ripple trim clip', dialogForm('ripple-trim',
+        `<input type="hidden" name="clip_id" value="${escapeHTML(clip.id)}">
+         <p class="edit-muted">Shorten the source range and close the removed time across the timeline.</p>
+         <div class="edit-form-pair">${numberField('Source in (s)', 'source-in', seconds(clip.source_in_ms), limits)}
+         ${numberField('Source out (s)', 'source-out', seconds(clip.source_out_ms), limits)}</div>`, 'Apply ripple trim'));
+}
+
+function showRippleDelete() {
+    const {track, clip} = selection();
+    if (!clip || track.locked) return;
+    showDialog('Ripple delete clip', dialogForm('ripple-delete',
+        `<input type="hidden" name="clip_id" value="${escapeHTML(clip.id)}">
+         <p class="edit-muted">Remove ${escapeHTML(assetById(clip.asset_id)?.name || 'this clip')} and close its time across the timeline. Audio, captions, and overlays follow the cut.</p>`, 'Apply ripple delete'));
+}
+
+function showSpeedSections() {
+    const {track, clip} = selection();
+    if (!clip || track.locked) return;
+    const start = clip.source_in_ms;
+    const end = clip.source_out_ms;
+    if (end - start < 2) throw new Error('Choose a longer clip to split its speed.');
+    showDialog('Set speed in two sections', dialogForm('speed-sections',
+        `<input type="hidden" name="clip_id" value="${escapeHTML(clip.id)}">
+         <input type="hidden" name="source_end_ms" value="${end}">
+         ${numberField('Split at source time (s)', 'source-split', seconds(Math.round((start + end) / 2)),
+           {min: (start + 1) / 1000, max: (end - 1) / 1000})}
+         <div class="edit-form-pair">
+           ${numberField('Speed before split (×)', 'speed-before', clip.speed, {min: .25, max: 4})}
+           ${numberField('Speed after split (×)', 'speed-after', clip.speed, {min: .25, max: 4})}
+         </div>`, 'Apply speed sections'));
+}
+
 function numberField(label, name, value, {min = 0, max = 14400, step = .001} = {}) {
     return `<label>${label}<input class="field" name="${name}" type="number" min="${min}" max="${max}" step="${step}"
       value="${escapeHTML(value)}" required></label>`;
@@ -763,19 +840,40 @@ function renderInspector() {
     if (state.inspector === 'workflow') {
         const options = state.project.assets.map(asset => `<option value="${escapeHTML(asset.id)}"
           ${asset.id === state.assetId ? ' selected' : ''}>${escapeHTML(asset.name)}</option>`).join('');
+        const videos = state.project.assets.filter(asset => asset.kind === 'video');
+        const extraOptions = videos.map(asset =>
+            `<option value="${escapeHTML(asset.id)}">${escapeHTML(asset.name)}</option>`).join('');
+        const musicOptions = state.project.assets.filter(asset => asset.kind === 'audio')
+            .map(asset => `<option value="${escapeHTML(asset.id)}">${escapeHTML(asset.name)}</option>`).join('');
         root.innerHTML = `<form id="workflow-form" class="edit-edit-form">
           <label>Task <select name="kind" class="field">
             <option value="analyze">Find visual highlights</option>
-            <option value="transcribe">Transcribe speech</option>
+            <option value="transcribe">Transcribe speech</option><option value="stabilize">Stabilize flight footage</option>
             <option value="beats">Analyze audio beats</option>
             <option value="plan-rules">Propose an edit using motion rules</option>
             <option value="plan-model">Propose an edit using the local model</option>
           </select></label>
-          <label>Source <select name="asset_id" class="field"><option value="">No source selected</option>${options}</select></label>
+          <label data-workflow-source>Source <select name="asset_id" class="field"><option value="">No source selected</option>${options}</select></label>
           <fieldset data-task="visual"><legend>Motion analysis</legend>
+            ${videos.length > 1 ? `<label>Additional videos (up to 3)
+              <select name="additional_assets" class="field" multiple size="4">${extraOptions}</select></label>` : ''}
             <label>Style <select name="style" class="field"><option value="cinematic">Cinematic</option><option value="freestyle">FPV freestyle</option><option value="travel">Travel</option><option value="reel">Reel</option><option value="raw-highlight">Raw highlights</option></select></label>
+            <label>Shot order <select name="sequence" class="field"><option value="source">Source order</option>
+              <option value="rank">Highest scoring first</option></select></label>
             ${numberField('Target length (s)', 'target', 30, {min: .5, max: 300, step: .1})}
-            <label class="edit-check" data-only-vision><input type="checkbox" name="vision" ${state.capabilities?.optional?.vision?.available === true ? '' : 'disabled'}> Use configured local vision</label>
+            <label class="edit-check"><input type="checkbox" name="vision" disabled> Use local vision to rank shots</label>
+            <details data-flight-ranges><summary>Keep or reject ranges on the primary source</summary>
+              <label>Must keep (source seconds) <textarea class="field" name="must_keep" rows="2" placeholder="1.5–4.0"></textarea></label>
+              <label>Reject (source seconds) <textarea class="field" name="reject" rows="2" placeholder="5–7.25"></textarea></label>
+            </details>
+            ${musicOptions ? `<label data-music-source>Music for beat placement <select name="music_asset_id" class="field">
+              <option value="">No music</option>${musicOptions}</select></label>` : ''}
+          </fieldset>
+          <fieldset data-task="stabilize" hidden><legend>Translation-only stabilization</legend>
+            <label>Strength <select class="field" name="strength"><option value="light">Light</option><option value="medium">Medium</option><option value="strong">Strong</option></select></label>
+            ${numberField('Crop (%)', 'crop_percent', 4, {min: 2, max: 16, step: 1})}
+            <label class="edit-check"><input type="checkbox" name="allow_8bit"> Allow conversion from higher bit-depth SDR to 8-bit</label>
+            <p class="edit-muted">Creates a new source and preserves camera roll. Use only when the recording needs optical correction.</p>
           </fieldset>
           <fieldset data-task="transcribe" hidden><legend>Speech</legend>
             <label>Provider <select name="provider" class="field"><option value="faster-whisper">faster-whisper</option><option value="whisper.cpp">whisper.cpp</option></select></label>
@@ -786,6 +884,7 @@ function renderInspector() {
             <label>Quality <select name="depth" class="field"><option value="fast">Fast</option><option value="professional">Professional</option><option value="studio">Studio</option></select></label>
             <label>Scope <select name="scope" class="field"><option value="timeline">Whole timeline</option><option value="clip" ${selection().clip ? '' : 'disabled'}>Selected clip</option></select></label>
             <label>Edit brief <textarea name="brief" class="field" maxlength="2500" rows="3" placeholder="Keep the opening reveal and tighten the cut."></textarea></label>
+            <label class="edit-check" data-model-vision><input type="checkbox" name="vision" disabled> Include local vision evidence</label>
           </fieldset>
           <p class="edit-muted" data-workflow-hint hidden></p>
           <button class="btn edit-button">Queue task</button>
@@ -843,9 +942,20 @@ function renderInspector() {
           ${numberField('Gain (×)', 'gain', clip.gain, {min: 0, max: 4})}
           ${streamOptions ? `<label>Audio stream <select class="field" name="audio-stream">${streamOptions}</select></label>` : ''}
         </div>` : ''}
+        <div class="edit-form-pair">
+          ${numberField('Fade in (s)', 'fade-in', seconds(clip.fade_in_ms ?? 0))}
+          ${numberField('Fade out (s)', 'fade-out', seconds(clip.fade_out_ms ?? 0))}
+        </div>
         ${track.kind === 'video' ? `<div class="edit-form-pair"><label>Framing <select name="fit" class="field">
           <option value="contain">Fit</option><option value="cover" ${clip.fit === 'cover' ? 'selected' : ''}>Fill</option></select></label>
           ${numberField('Opacity', 'opacity', clip.opacity, {max: 1})}</div>
+          <details ${clip.grade ? 'open' : ''}><summary>Color adjustments</summary>
+            <div class="edit-form-pair">
+              ${numberField('Brightness', 'brightness', clip.grade?.brightness ?? 0, {min: -.25, max: .25, step: 'any'})}
+              ${numberField('Contrast (×)', 'contrast', clip.grade?.contrast ?? 1, {min: .5, max: 1.5, step: 'any'})}
+              ${numberField('Saturation (×)', 'saturation', clip.grade?.saturation ?? 1, {min: 0, max: 2, step: 'any'})}
+            </div>
+          </details>
           <details ${clip.crop ? 'open' : ''}><summary>Source crop</summary>
             <fieldset>
               <label class="edit-check"><input name="crop" type="checkbox" ${clip.crop ? 'checked' : ''}> Crop source</label>
@@ -857,7 +967,9 @@ function renderInspector() {
               <p class="edit-muted">Use fractions of the source frame.</p>
             </fieldset>
           </details>` : ''}
-        <button class="btn edit-button">Save clip</button>
+        <div class="edit-actions-row"><button class="btn edit-button">Save clip</button>
+          <button type="button" id="show-ripple-trim" class="btn edit-button">Ripple trim</button>
+          <button type="button" id="show-speed-sections" class="btn edit-button">Speed sections</button></div>
       </form>`;
     if (track.locked) root.querySelectorAll('input, select, button').forEach(input => { input.disabled = true; });
 }
@@ -879,11 +991,20 @@ async function saveProperties(form) {
     }
     if (form.id === 'clip-edit' && clip && !track.locked) {
         const target = data.get('track');
+        const sourceIn = milliseconds(data, 'source-in');
+        const sourceOut = milliseconds(data, 'source-out');
+        const speed = Number(data.get('speed'));
+        const fadeIn = milliseconds(data, 'fade-in');
+        const fadeOut = milliseconds(data, 'fade-out');
+        if (sourceOut <= sourceIn) throw new Error('Source out must follow source in.');
+        if (fadeIn + fadeOut > outputMillis(sourceOut - sourceIn, speed)) {
+            throw new Error('Combined fades must fit within the edited clip duration.');
+        }
         await saveTimeline('Edit clip', timeline => {
             const previousTrack = projectTrack(timeline, track.id);
             const current = previousTrack.clips.find(item => item.id === clip.id);
-            Object.assign(current, {start_ms: milliseconds(data, 'start'), source_in_ms: milliseconds(data, 'source-in'),
-                source_out_ms: milliseconds(data, 'source-out'), speed: Number(data.get('speed'))});
+            Object.assign(current, {start_ms: milliseconds(data, 'start'), source_in_ms: sourceIn,
+                source_out_ms: sourceOut, speed, fade_in_ms: fadeIn, fade_out_ms: fadeOut});
             if (data.has('gain')) current.gain = Number(data.get('gain'));
             if (data.has('audio-stream')) current.audio_stream = Number(data.get('audio-stream'));
             if (data.has('fit')) {
@@ -891,6 +1012,8 @@ async function saveProperties(form) {
                 current.opacity = Number(data.get('opacity'));
                 current.crop = data.has('crop') ? {x: Number(data.get('crop-x')), y: Number(data.get('crop-y')),
                     width: Number(data.get('crop-width')), height: Number(data.get('crop-height'))} : null;
+                current.grade = {brightness: Number(data.get('brightness')), contrast: Number(data.get('contrast')),
+                    saturation: Number(data.get('saturation'))};
             }
             if (target !== track.id) {
                 previousTrack.clips = previousTrack.clips.filter(item => item.id !== clip.id);
@@ -921,15 +1044,38 @@ function syncWorkflow(form) {
     const kind = form.elements.kind.value;
     state.workflowTask = kind;
     const panel = ['analyze', 'plan-rules'].includes(kind) ? 'visual' : kind;
+    const seedModel = kind === 'plan-model' && !timelineEnd();
     form.querySelectorAll('[data-task]').forEach(fieldset => {
-        fieldset.hidden = panel !== fieldset.dataset.task;
+        fieldset.hidden = panel !== fieldset.dataset.task && !(seedModel && fieldset.dataset.task === 'visual');
         fieldset.disabled = fieldset.hidden;
     });
-    form.querySelector('[data-only-vision]').hidden = kind !== 'analyze';
-    form.elements.asset_id.disabled = kind === 'plan-model';
+    form.querySelector('[data-workflow-source]').hidden = kind === 'plan-model' && !seedModel;
+    form.elements.asset_id.disabled = kind === 'plan-model' && !seedModel;
+    form.querySelector('[data-model-vision]').hidden = seedModel;
+    updateVisionControls(form);
+    const music = form.querySelector('[data-music-source]');
+    if (music) {
+        music.hidden = kind !== 'plan-rules';
+        music.querySelector('select').disabled = music.hidden;
+    }
+    const ranges = form.querySelector('[data-flight-ranges]');
+    ranges.hidden = !['plan-rules', 'analyze'].includes(kind);
+    ranges.querySelectorAll('textarea').forEach(control => { control.disabled = ranges.hidden; });
     const hint = form.querySelector('[data-workflow-hint]');
-    hint.textContent = kind === 'plan-rules' ? 'Assemble highlights into a blank timeline. For an existing edit, use visual highlight analysis and add a highlight track.' : '';
+    hint.textContent = kind === 'plan-rules' ? 'Assemble highlights into a blank timeline. For an existing edit, use visual highlight analysis and add a highlight track.'
+        : seedModel ? 'Choose up to four sources for the starting draft. Leave the source list empty to use the first four imported videos.' : '';
     hint.hidden = !hint.textContent;
+}
+
+function updateVisionControls(form) {
+    if (!form) return;
+    const vision = state.capabilities?.optional?.vision;
+    const configured = vision?.configured ?? (vision?.available === true || vision?.available === null);
+    for (const option of form.querySelectorAll('[name="vision"]')) {
+        option.disabled = !configured || Boolean(option.parentElement?.hidden);
+        option.title = configured ? '' : (vision?.detail || 'Configure a local vision model to use this option.');
+        if (!configured) option.checked = false;
+    }
 }
 
 async function runWorkflow(form) {
@@ -938,9 +1084,11 @@ async function runWorkflow(form) {
     const kind = selected.startsWith('plan') ? 'plan' : selected;
     const mode = kind === 'plan' ? selected.slice(5) : null;
     const model = mode === 'model';
+    const motion = kind === 'analyze' || mode === 'rules' || (model && !timelineEnd());
     const asset = assetById(data.get('asset_id'));
-    if (!asset && !model) throw new Error('Select a source asset first.');
-    if (['analyze', 'plan-rules'].includes(selected) && asset.kind !== 'video') {
+    const additional = motion ? data.getAll('additional_assets') : [];
+    if (!asset && !model && !additional.length) throw new Error('Select a source asset first.');
+    if (motion && asset && asset.kind !== 'video') {
         throw new Error('Visual highlight analysis requires video.');
     }
     if (mode === 'rules' && timelineEnd()) throw new Error('Start a blank timeline to assemble highlights. Use visual highlight analysis to add a track to an edit.');
@@ -948,18 +1096,47 @@ async function runWorkflow(form) {
         throw new Error('Select a source that has audio.');
     }
     const options = asset ? {asset_id: asset.id} : {};
+    if (kind === 'stabilize') {
+        if (asset?.kind !== 'video') throw new Error('Choose a video to stabilize.');
+        Object.assign(options, {strength: data.get('strength'), crop_percent: Number(data.get('crop_percent')),
+            allow_8bit: data.has('allow_8bit')});
+    }
+    if (kind === 'analyze' || mode === 'rules') {
+        const parseRanges = name => String(data.get(name) || '').split(/\r?\n/).filter(value => value.trim()).map(line => {
+            const pair = /^\s*(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*$/.exec(line);
+            if (!pair) throw new Error('Enter one range in seconds per line, such as 1.5–4.0.');
+            return pair.slice(1).map(value => Math.round(Number(value) * 1000));
+        });
+        const must_keep = parseRanges('must_keep'), reject = parseRanges('reject');
+        if (must_keep.length || reject.length) {
+            if (!asset) throw new Error('Select the primary source for keep and reject ranges.');
+            options.source_ranges = {[asset.id]: {must_keep, reject}};
+        }
+    }
     if (mode) options.mode = mode;
     if (model) {
         options.brief = (data.get('brief') || '').trim();
         if (!options.brief) throw new Error('Enter an edit brief first.');
         options.depth = data.get('depth');
-        if (data.get('scope') === 'clip') options.clip_id = selection().clip?.id;
+        if (data.get('scope') === 'clip') {
+            const clip = selection().clip;
+            if (!clip) throw new Error('Select a clip before proposing a clip-scoped edit.');
+            options.clip_id = clip.id;
+        }
     }
-    if (['analyze', 'plan-rules'].includes(selected)) {
+    if (motion) {
         options.style = data.get('style');
         options.target_ms = milliseconds(data, 'target');
-        if (kind === 'analyze' && data.has('vision')) options.vision = true;
+        if (data.get('sequence') === 'rank') options.chronological = false;
+        const sources = [...new Set([...(asset ? [asset.id] : []), ...additional])];
+        if (sources.length > 4) throw new Error('Select up to four source videos.');
+        if (sources.length > 1 || (!asset && sources.length)) {
+            delete options.asset_id;
+            options.asset_ids = sources;
+        }
+        if (mode === 'rules' && data.get('music_asset_id')) options.music_asset_id = data.get('music_asset_id');
     }
+    if (data.has('vision')) options.vision = true;
     if (kind === 'transcribe') {
         options.provider = data.get('provider');
         options.language = data.get('language');
@@ -1029,6 +1206,7 @@ async function importOtio(form) {
 }
 
 function showTelemetry() {
+    const {clip} = selection();
     const options = state.project.assets.filter(asset => asset.kind === 'video').map(asset =>
         `<option value="${escapeHTML(asset.id)}" ${asset.id === state.assetId ? ' selected' : ''}>${escapeHTML(asset.name)}</option>`).join('');
     if (!options) throw new Error('Import a video before aligning flight telemetry.');
@@ -1042,7 +1220,13 @@ function showTelemetry() {
            <label>Log anchor 2 (s) <input type="number" class="field" name="log2" min="0" max="14400" step=".001"></label>
            <label>Video anchor 2 (s) <input type="number" class="field" name="video2" min="0" max="14400" step=".001"></label>
          </div></details>
-         <label class="edit-check"><input type="checkbox" name="include-location"> Include precise location in the report</label>`, 'Align local log'));
+         <label class="edit-check"><input type="checkbox" name="include-location"> Include precise location in the report</label>
+         ${clip && assetById(clip.asset_id)?.kind === 'video' ? `<input type="hidden" name="clip_id" value="${escapeHTML(clip.id)}">
+           <label>Overlay fields for the selected clip <select name="overlay" multiple class="field" size="4">
+             <option value="speed_mps">Recorded speed</option><option value="altitude_m">Recorded altitude</option>
+             <option value="baro_altitude_m">Barometer altitude</option><option value="battery_v">Battery</option>
+             <option value="rssi_dbm">Signal strength</option><option value="throttle_percent">Throttle</option>
+             <option value="link_quality_percent">Link quality</option></select></label>` : ''}`, 'Align local log'));
 }
 
 async function alignTelemetry(data) {
@@ -1057,8 +1241,19 @@ async function alignTelemetry(data) {
         body.anchors = [[milliseconds(data, 'log1'), milliseconds(data, 'video1')],
             [milliseconds(data, 'log2'), milliseconds(data, 'video2')]];
     }
+    const fields = data.getAll('overlay');
+    if (fields.length) {
+        if (fields.length > 4) throw new Error('Choose up to four recorded overlay fields.');
+        Object.assign(body, {expected_revision: state.project.revision, clip_id: data.get('clip_id'), overlay_fields: fields});
+    }
     const result = await api(projectPath('/telemetry'), {method: 'POST', body});
-    showDialog('Flight telemetry report', `<pre class="edit-interchange-report">${escapeHTML(JSON.stringify(result, null, 2))}</pre>`);
+    const {overlay_timeline, overlay_revision, records, ...summary} = result;
+    state.flightOverlay = overlay_timeline ? {project: state.project.id, revision: overlay_revision, timeline: overlay_timeline} : null;
+    const apply = overlay_timeline ? dialogForm('apply-flight-overlay',
+        `<p>${result.overlay_cue_count} recorded updates mapped to the selected clip.</p>`, 'Save flight overlay') : '';
+    showDialog('Flight telemetry report', apply + `<pre class="edit-interchange-report">${escapeHTML(JSON.stringify({
+        ...summary, sample_preview: records.slice(0, 12),
+    }, null, 2))}</pre>`);
 }
 
 async function searchSkills(form) {
@@ -1192,9 +1387,21 @@ function showPreviewSettings() {
 
 function showExport() {
     const {width, height, fps} = state.project.timeline.profile;
-    const mlt = state.capabilities?.optional?.mlt?.available === true;
+    const capabilities = state.capabilities?.optional;
+    const mlt = capabilities?.mlt?.available === true || capabilities?.mlt?.detected === true;
+    const amd = capabilities?.amd_encode?.available === true || capabilities?.amd_encode?.configured === true;
+    const lanes = capabilities?.amd_encode?.lanes;
+    const laneOptions = [['youtube', 'YouTube'], ['reel', 'Reel']].map(([id, label]) => {
+        const lane = lanes?.[id];
+        return `<option value="${id}" ${lane?.available === false ? 'disabled' : ''}>
+          ${label}${lane?.card ? ` · ${escapeHTML(lane.card)}` : ''}</option>`;
+    }).join('');
     showDialog('Export video', dialogForm('export-project', `<p class="edit-muted">MP4 · ${width} × ${height} · ${fps} fps</p>
-      <label>Renderer <select name="backend" class="field"><option value="ffmpeg">FFmpeg CPU</option>${mlt ? '<option value="mlt">MLT</option>' : ''}</select></label>
+      <label>Renderer <select name="backend" class="field"><option value="ffmpeg">FFmpeg CPU</option>
+        ${amd ? '<option value="vaapi">FFmpeg AMD VAAPI with CPU fallback</option>' : ''}
+        ${mlt ? '<option value="mlt">MLT</option>' : ''}</select></label>
+      ${amd ? `<label data-gpu-lane hidden>GPU assignment <select name="gpu_lane" class="field" disabled>
+        <option value="auto">Automatic by output format</option>${laneOptions}</select></label>` : ''}
       <p class="edit-muted">Download the finished file from Jobs &amp; exports.</p>`, 'Queue export')
       + '<div class="edit-actions-row edit-export-formats"><button class="btn edit-button" type="button" data-export-otio>Queue OTIO package</button><button class="btn edit-button" type="button" data-captions-format="srt">Download SRT</button><button class="btn edit-button" type="button" data-captions-format="vtt">Download VTT</button></div>');
 }
@@ -1202,6 +1409,7 @@ function showExport() {
 const jobNames = {
     ingest: 'Inspect media', preview: 'Preview render', render: 'Video export', analyze: 'Visual highlights',
     plan: 'Edit proposal', transcribe: 'Transcription', interchange: 'Editor interchange', beats: 'Audio beats',
+    review: 'Output review', stabilize: 'Optical stabilization',
 };
 
 function defaultJobProgress(job) {
@@ -1213,19 +1421,61 @@ function defaultJobProgress(job) {
         ? `<small>${job.state === 'queued' ? 'Starts in' : 'Remaining'} about ${units}</small>` : ''}`;
 }
 
+function describeVision(vision, source = '') {
+    if (vision?.sources) return Object.entries(vision.sources).map(([id, report]) =>
+        describeVision(report, assetById(id)?.name || 'Source unavailable')).join('');
+    const name = source ? ` · ${escapeHTML(source)}` : '';
+    if (vision?.state === 'unavailable') {
+        return `<p class="edit-muted">Vision unavailable${name}${vision.reason ? ` · ${escapeHTML(vision.reason)}` : ''}</p>`;
+    }
+    if (vision?.state !== 'observed') return '';
+    const count = vision.observations?.length ?? 0;
+    const selection = vision.selection;
+    const outcome = selection?.state === 'reranked'
+        ? (selection.changed ? ' · Highlight selection changed' : ' · The same shots ranked highest')
+        : selection?.state === 'below_confidence_threshold' ? ' · Observations were below the confidence threshold' : '';
+    return `<p class="edit-muted">Vision reviewed ${count} ${count === 1 ? 'shot' : 'shots'}${name}${outcome}</p>`;
+}
+
 function renderJobResult(job) {
     const result = job.result;
     if (!result) return '';
     const escaped = escapeHTML(job.id);
+    if (job.kind === 'review') {
+        const actions = (result.actions || []).map(item => `<li>Close gap ${timecode(item.start_ms)}–${timecode(item.end_ms)}</li>`).join('');
+        const visual = result.critic;
+        const findings = (visual?.findings || []).map(item => `<li>${timecode(item.output_ms)} · ${escapeHTML(item.note)}</li>`).join('');
+        return `<p class="edit-muted">${escapeHTML(result.reason || '')}</p>${actions ? `<ul>${actions}</ul>` : ''}
+          ${visual ? `<p class="edit-muted">${escapeHTML(visual.reason || `Model reviewed ${Object.keys(visual.sample_frames || {}).length} output frames.`)}</p>` : ''}
+          ${findings ? `<ul>${findings}</ul>` : ''}
+          ${result.state === 'repair_ready' && job.revision === state.project.revision
+            ? `<button type="button" class="btn edit-button" data-apply-repair="${escaped}">Apply verified repair to timeline</button>` : ''}`;
+    }
+    if (job.kind === 'stabilize') return `<p class="edit-muted">Verified derived copy · ${result.crop_percent}% crop · roll preserved</p>
+      <button type="button" class="btn edit-button" data-asset="${escapeHTML(result.asset_id)}">Inspect stabilized source</button>`;
     const previewJob = ['preview', 'render'].includes(job.kind);
-    if (previewJob) return '';
+    if (previewJob) {
+        const encoder = result.encoder || (result.backend === 'mlt' ? 'MLT' : null);
+        const fallback = result.encoder_fallback_reason;
+        const encoderNote = encoder ? `<p class="edit-muted">Encoder ${escapeHTML(encoder)}${fallback ? ` · CPU fallback · ${escapeHTML(fallback)}` : ''}</p>` : '';
+        const review = result.inspection;
+        if (!review) return encoderNote;
+        if (review.state === 'unavailable') return `${encoderNote}<p class="edit-muted">Output sampling unavailable.</p>`;
+        const ranges = [...review.observations.map(item => ({...item, label: item.kind === 'black' ? 'Near black' : 'Quiet audio'})),
+            ...review.uncovered_video.map(item => ({...item, label: 'No active video clip'}))];
+        if (!ranges.length) return `${encoderNote}<p class="edit-muted">${review.state === 'partial' ? 'Partial output sampling' : 'Output sampling'} · No ranges flagged</p>`;
+        return `${encoderNote}<details><summary>${ranges.length} range${ranges.length === 1 ? '' : 's'} to review${review.state === 'partial' ? ' · partial sampling' : ''}</summary>
+          <ul>${ranges.map(item => `<li>${escapeHTML(item.label)} · ${timecode(item.start_ms)}–${timecode(item.end_ms)}</li>`).join('')}</ul></details>`;
+    }
     if (job.kind === 'analyze') {
         const rows = (result.highlights || []).map((item, index) => `<li>${timecode(item.source_start_ms)}–${timecode(item.source_end_ms)}
           · ${escapeHTML(item.label?.replaceAll('_', ' ') || 'Highlight')}
+          ${item.asset_id ? `<small>${escapeHTML(assetById(item.asset_id)?.name || 'Source unavailable')}</small>` : ''}
           ${item.rationale ? `<small>${escapeHTML(item.rationale)}</small>` : ''}
           ${Number.isFinite(item.score) ? `<small>Score ${item.score.toFixed(2)}</small>` : ''}
           <button type="button" class="btn edit-button" data-highlight="${index}" data-job="${escaped}">Preview source</button></li>`).join('');
         return `<details data-result="${escaped}"><summary>Highlight report · ${result.highlights?.length || 0} selected</summary>
+          ${describeVision(result.vision)}
           ${rows ? `<ol class="edit-result-list">${rows}</ol>` : '<p class="edit-muted">No highlights reached the selection criteria.</p>'}
           ${(result.limitations || []).map(item => `<p class="edit-muted">${escapeHTML(item)}</p>`).join('')}
           ${rows ? `<button type="button" class="btn edit-button" data-apply-job="${escaped}">Add highlight track</button>` : ''}</details>`;
@@ -1233,7 +1483,8 @@ function renderJobResult(job) {
     if (job.kind === 'plan') {
         return `<details data-result="${escaped}"><summary>Edit proposal</summary>
           ${result.summary ? `<p class="edit-muted">${escapeHTML(result.summary)}</p>` : ''}
-          ${result.mode ? `<p class="edit-muted">${escapeHTML(result.mode)}</p>` : ''}
+          ${result.director_fallback ? `<p class="edit-muted">${escapeHTML(result.director_fallback)}</p>` : ''}
+          ${describeVision(result.evidence?.vision)}
           ${result.timeline ? `<button type="button" class="btn edit-button" data-apply-job="${escaped}"
            ${job.revision !== state.project.revision ? 'disabled title="Create a proposal from the current revision"' : ''}>Review proposal</button>` : ''}
           <pre>${escapeHTML(JSON.stringify(result, null, 2))}</pre></details>`;
@@ -1257,7 +1508,9 @@ function renderJobs() {
     $('#job-count').textContent = String(state.jobs.filter(job => !ready.has(job.state)).length);
     target.innerHTML = state.jobs.length ? state.jobs.map(job => {
         const id = escapeHTML(job.id);
-        const video = job.state === 'completed' && ['preview', 'render'].includes(job.kind) && job.result;
+        const video = job.state === 'completed' && (['preview', 'render'].includes(job.kind)
+            || (job.kind === 'review' && job.result?.state === 'repair_ready')) && job.result;
+        const canReview = job.state === 'completed' && job.kind === 'render' && job.revision === state.project.revision;
         const interchange = job.state === 'completed' && job.kind === 'interchange' && job.result;
         const currentStage = job.nodes?.find(item => item.state === 'running');
         const progress = currentStage ? `<progress value="${Math.max(0, Math.min(1, Number(currentStage.progress) || 0))}"
@@ -1269,7 +1522,8 @@ function renderJobs() {
           <div class="edit-actions-row">
             ${video ? `<button type="button" class="btn edit-button" data-watch="${id}">Watch</button>` : ''}
             ${video || interchange ? `<a class="btn edit-button" href="${projectPath(`/jobs/${id}/media?artifact=${interchange ? 'package' : 'video'}&download=true`)}" download>Download</a>` : ''}
-            ${video ? `<a class="btn edit-button" href="${projectPath(`/jobs/${id}/media?artifact=manifest&download=true`)}" download>Manifest</a>` : ''}
+            ${video || (job.kind === 'review' && job.state === 'completed') ? `<a class="btn edit-button" href="${projectPath(`/jobs/${id}/media?artifact=manifest&download=true`)}" download>Manifest</a>` : ''}
+            ${canReview ? `<button type="button" class="btn edit-button" data-review-export="${id}">Review export</button>` : ''}
             ${video && job.result?.captions ? ['srt', 'vtt', 'ass'].map(format => `<a class="btn edit-button" href="${projectPath(`/jobs/${id}/media?artifact=${format}&download=true`)}" download>${format.toUpperCase()}</a>`).join('') : ''}
             ${!ready.has(job.state) ? `<button type="button" class="btn edit-button" data-job-action="cancel" data-job="${id}">Cancel</button>` : ''}
             ${ready.has(job.state) && job.state !== 'completed' ? `<button type="button" class="btn edit-button" data-job-action="retry" data-job="${id}">Retry</button>` : ''}
@@ -1305,7 +1559,7 @@ async function refreshJobs() {
     try {
         const jobs = await api(projectPath('/jobs', id));
         if (state.project.id !== id) return;
-        const assetsChanged = jobs.some(job => job.kind === 'ingest' && job.state === 'completed' &&
+        const assetsChanged = jobs.some(job => ['ingest', 'stabilize'].includes(job.kind) && job.state === 'completed' &&
             job.result?.asset_id && !assetById(job.result.asset_id));
         if (assetsChanged) {
             const update = await api(projectPath('', id));
@@ -1448,6 +1702,8 @@ const headerActions = {
     'redo-edit': () => restoreRevision(state.redo.at(-1), 'redo'),
     'add-track': showAddTrack, 'add-caption': showCaption, 'add-marker': () => showMarker(),
     'split-clip': splitSelection, 'delete-clip': deleteSelection,
+    'show-ripple-trim': showRippleTrim, 'show-ripple-delete': showRippleDelete,
+    'show-speed-sections': showSpeedSections,
     'render-preview': showPreviewSettings, 'show-export': showExport,
     'import-otio': showOtioImport, 'telemetry-import': showTelemetry,
 };
@@ -1524,6 +1780,31 @@ document.addEventListener('click', async event => {
         }
         if (action.diffRevision !== undefined) await showRevisionDiff(Number(action.diffRevision));
         if (action.watch) watchJob(state.jobs.find(job => job.id === action.watch));
+        if (action.reviewExport) {
+            const job = state.jobs.find(item => item.id === action.reviewExport && item.revision === state.project.revision);
+            if (!job) throw new Error('Render the current revision before requesting a review.');
+            const critic = state.capabilities?.optional?.editor_critic?.configured;
+            showDialog('Review the final export', dialogForm('verify-export',
+                `<input type="hidden" name="job" value="${escapeHTML(job.id)}">
+                 <label class="edit-check"><input type="checkbox" name="repair-gaps" ${job.result?.backend === 'mlt' ? 'disabled' : ''}> Prepare a verified draft that closes empty dark gaps</label>
+                 ${critic ? '<label class="edit-check"><input type="checkbox" name="critic"> Request local model review of decoded output frames</label>' : ''}`,
+                'Queue review'));
+        }
+        if (action.applyRepair && !state.saving) {
+            const revision = state.project.revision;
+            state.saving = true;
+            try {
+                const updated = await api(projectPath(`/jobs/${encodeURIComponent(action.applyRepair)}/apply-review`),
+                    {method: 'POST', body: {expected_revision: revision}});
+                state.undo.push(revision);
+                state.redo = [];
+                mergeProject(updated);
+                renderWorkspace();
+            } finally {
+                state.saving = false;
+                setControls();
+            }
+        }
         if (action.jobAction) {
             await api(projectPath(`/jobs/${encodeURIComponent(action.job)}/${action.jobAction}`), {method: 'POST'});
             await refreshJobs();
@@ -1532,7 +1813,7 @@ document.addEventListener('click', async event => {
         if (action.highlight !== undefined) {
             const job = state.jobs.find(item => item.id === action.job);
             const range = job.result.highlights[Number(action.highlight)];
-            inspectAsset(job.asset_id, range.source_start_ms);
+            inspectAsset(range.asset_id ?? job.asset_id, range.source_start_ms);
         }
         if (action.captionsFormat) captions(action.captionsFormat);
         if (action.exportOtio !== undefined) {
@@ -1596,6 +1877,13 @@ $('#inspector-content').addEventListener('change', event => {
     event.target.form.elements.height.value = height;
 });
 dialogContent.addEventListener('change', event => {
+    if (event.target.form?.id === 'export-project' && event.target.name === 'backend') {
+        const lane = event.target.form.querySelector('[data-gpu-lane]');
+        if (lane) {
+            lane.hidden = event.target.value !== 'vaapi';
+            lane.querySelector('select').disabled = lane.hidden;
+        }
+    }
     if (event.target.form?.id !== 'otio-import' || event.target.name !== 'document') return;
     const form = event.target.form;
     delete form.dataset.referencesReady;
@@ -1698,7 +1986,7 @@ async function initialize() {
             return;
         }
         state.projects = await api(`${base}/projects`);
-        api(`${base}/capabilities`).then(result => { state.capabilities = result; }).catch(() => {});
+        api(`${base}/capabilities`).then(setCapabilities).catch(() => {});
         renderWorkspace();
         const requested = new URL(window.location.href).searchParams.get('project');
         const first = state.projects.find(project => project.id === requested) || state.projects[0];

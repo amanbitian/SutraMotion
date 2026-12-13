@@ -80,3 +80,16 @@ Final checks for this pass: 26 automated tests passed, the JavaScript and Python
 - Verified silent highlights, a timed-caption short with synthetic audio, multitrack composition, and migration of a copy of the existing database. Isolated an explainer export stall to 192 kb/s AAC with a mono PCM master in the Windows FFmpeg 9.1 build. Windows explainer export and peak recovery use 160 kb/s for mono masters. Windows claim publication also uses an exclusive rename in the destination directory.
 - Repository-wide verification finished with 170 passed and 2 optional skips. The final editor-focused run finished with 32 passed and 2 optional skips, including later rotated VFR and disguised playlist coverage.
 - Recorded the ten upstream sources and remaining gaps. Live provider, AMD, Kdenlive and optional model evidence is tracked separately. See [verification](docs/ai-editor/verification.md) and the [implementation ledger](docs/ai-editor/implementation-ledger.md).
+
+## AI Video Editor review follow-up
+
+- Continued from `d054e65` with bounded director operations, vision reranking, linked ripple edits, linear audio and video fades, piecewise retiming, multi-source highlights and onset-aligned cuts. The test evidence includes actual FFmpeg exports and simulated model responses.
+- Added opt-in Linux VAAPI through the configured lease service and verified actual CPU fallback renders. Added bounded final-export samples for dark or quiet ranges and structural timeline gaps.
+- The final Windows repository suite passed 190 tests with two optional skips. See the [verification report](docs/ai-editor/verification.md) for the command and media evidence.
+- Recorded the [remaining implementation and live verification checklist](docs/ai-editor/remaining.md) against the original brief and independent review.
+
+## Real DJI editing and repair
+
+- The supplied Mangalore footage passed chunked import, silent analysis, multi-source editing, CPU export and gap repair in an isolated workspace. The deliberate 800 ms gap was found from decoded evidence. The repair candidate kept the originals and saved revision intact. A separate 4K optical derivative passed full decoding.
+- Added source keep/reject ranges, cross-source duplicate evidence, Blackbox CSV timing, measured telemetry overlays, an optional independent output critic, and local review and stabilization jobs. The real-flight run had no paired log or live critic. See the [FPV evidence and usage](docs/ai-editor/fpv-workflow.md) and [remaining checklist](docs/ai-editor/remaining.md).
+- Adapted per-clip SDR brightness, contrast and saturation in the FFmpeg render and preview paths. Matching Mangalore exports decoded fully with identical timing and changed color samples. The updated feature matrix records the subset and the open upstream contract. See [verification](docs/ai-editor/verification.md) and the [upstream audit](docs/ai-editor/upstream-matrix.md).

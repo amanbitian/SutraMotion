@@ -5,7 +5,14 @@ from zipfile import ZipFile
 import pytest
 
 from sutramotion.services.ai_editor.interchange import export_package, import_otio
-from sutramotion.services.ai_editor.timeline import Clip, Cue, Marker, Timeline, Track
+from sutramotion.services.ai_editor.timeline import (
+    Clip,
+    ColorGrade,
+    Cue,
+    Marker,
+    Timeline,
+    Track,
+)
 
 
 @pytest.fixture
@@ -28,7 +35,7 @@ def interchange_package(tmp_path):
         tracks=[
             Track(id="v", name="Camera", kind="video", clips=[
                 Clip(id="main", asset_id="camera", start_ms=800, source_in_ms=1400,
-                     source_out_ms=4100, speed=1.5, fit="cover"),
+                     source_out_ms=4100, speed=1.5, fit="cover", grade=ColorGrade(saturation=1.15)),
             ]),
             Track(id="captions", name="Captions", kind="caption", cues=[
                 Cue(id="hello", start_ms=1100, end_ms=2100, text="Hello, SutraMotion"),

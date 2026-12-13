@@ -855,6 +855,10 @@ def run_local_film(root: Path, queue: JobQueue, job: dict) -> None:
         try:
             rooted_project(root, project_id)
         except FileNotFoundError:
+            if not os.environ.get("SUTRAMOTION_SKIP_MODEL_CONTRACT"):
+                from sutramotion.gpu import model_contract
+
+                model_contract.ensure_loaded()  # Fail now, with the real reason, not after scene work.
             create(root, brief, series=project_id.split("_")[1],
                    progress=partial(queue.node_progress, job["id"], "Plan narration and scenes"))
         if narration_rules:

@@ -126,3 +126,37 @@
     .presenter-live { grid-template-columns: 1fr; }
     .presenter-live-rig { width: min(180px, 100%); }
 }
+
+/* Queue panel */
+.pill.red { color: var(--red); background: #f27f7c18; }
+.pill.status.running { color: var(--gold); background: #f6a33922; }
+.pill.status.running::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); animation: queue-pulse 1.2s ease-in-out infinite; }
+.queue-alert { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--red); border-radius: 11px; background: #f27f7c12; }
+.queue-alert p { margin: 4px 0 0; }
+.now-card { display: grid; gap: 6px; }
+.now-head { display: flex; align-items: center; gap: 12px; }
+.now-head .grow { flex: 1; min-width: 0; }
+.film-title { font: 700 16px Manrope; }
+.now-head p { margin: 3px 0 0; }
+.progress.live { height: 8px; margin: 10px 0 4px; }
+.progress.live i { transition: width .6s ease; }
+.progress.busy i { background: linear-gradient(90deg, var(--gold), var(--gold2), var(--gold)); background-size: 200% 100%; animation: queue-sheen 1.6s linear infinite; }
+.stages { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.stage-item { display: grid; grid-template-columns: 22px 1fr; column-gap: 8px; align-items: center; padding: 9px 10px; border: 1px solid #ffffff0b; border-radius: 9px; background: #ffffff04; }
+.stage-item strong { font-size: 12px; }
+.stage-item small { grid-column: 2; color: var(--muted); font-size: 10px; }
+.stage-item.running { border-color: var(--gold); }
+.stage-item.completed { border-color: #75c9a355; }
+.stage-item.pending { opacity: .6; }
+.stage-mark { grid-row: 1 / span 2; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.stage-item.completed .stage-mark { background: var(--green); border-color: var(--green); color: #0f2a1e; }
+.spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #f6a33944; border-top-color: var(--gold); animation: queue-spin .8s linear infinite; }
+.queue-row { flex-wrap: wrap; }
+.queue-row p { margin: 4px 0 0; }
+.queue-pos { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #ffffff0d; color: var(--gold); font: 500 12px 'DM Mono'; flex: none; }
+.queue-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.queue-actions .btn:disabled { opacity: .35; cursor: default; }
+@keyframes queue-spin { to { transform: rotate(360deg); } }
+@keyframes queue-pulse { 50% { opacity: .3; } }
+@keyframes queue-sheen { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .spin, .progress.busy i, .pill.status.running::before { animation: none; } }
