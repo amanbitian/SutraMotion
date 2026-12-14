@@ -1,8 +1,40 @@
 {
   "schema_version": 1,
-  "audit_date": "2026-12-12",
+  "audit_date": "2026-12-13",
   "notes": "Version is the reviewed reference unless a row reports an observed runtime. URLs and source records are not installation instructions. Existing and optional package licenses remain specific to the actual distribution.",
   "dependencies": [
+    {
+      "name": "Final Phase Lite",
+      "version": "bf3114a2faa60d981ac5c00632e463a721e4b3de",
+      "source_url": "https://github.com/Jadouminou/final-phase-lite/tree/bf3114a2faa60d981ac5c00632e463a721e4b3de",
+      "license": "MIT",
+      "verification": "pinned-source-inspected",
+      "limitations": "Design reference for authorized trait analysis. No code or media redistributed."
+    },
+    {
+      "name": "Ghost Editor",
+      "version": "d71bdb62d8e8280f05d6271bb72610ca83d38d8a",
+      "source_url": "https://github.com/kurbaitaev/ghost-editor/tree/d71bdb62d8e8280f05d6271bb72610ca83d38d8a",
+      "license": "MIT",
+      "verification": "pinned-source-inspected",
+      "limitations": "Design reference for reviewable edit plans. No code or media redistributed."
+    },
+    {
+      "name": "Motion Skills",
+      "version": "e8ba1f4eb2bcca3d1639d7545b9cd2bcfe4a3c6f",
+      "source_url": "https://github.com/iart-ai/motion-skills/tree/e8ba1f4eb2bcca3d1639d7545b9cd2bcfe4a3c6f",
+      "license": "MIT",
+      "verification": "pinned-source-inspected",
+      "limitations": "Design reference for reusable motion recipes. No runtime dependency."
+    },
+    {
+      "name": "Three.js Skills",
+      "version": "0e181866f095b5f06d005133876e926515390d95",
+      "source_url": "https://github.com/CloudAI-X/threejs-skills/tree/0e181866f095b5f06d005133876e926515390d95",
+      "license": "MIT",
+      "verification": "pinned-source-inspected",
+      "limitations": "Geometry and camera design reference. The existing local Three.js renderer is separately licensed."
+    },
     {
       "name": "FFmpeg",
       "version": "9.1 Gyan full build observed",
@@ -29,11 +61,27 @@
     },
     {
       "name": "HyperFrames",
-      "version": "v0.10.35",
-      "source_url": "https://github.com/heygen-com/hyperframes/blob/main/LICENSE",
+      "version": "v0.10.40",
+      "source_url": "https://github.com/heygen-com/hyperframes/blob/v0.10.40/LICENSE",
       "license": "Apache-2.0",
-      "verification": "source-inspected",
-      "limitations": "Review vendored renderer, catalogs, assets and media-package terms before enabling."
+      "verification": "pinned-source-and-local-container",
+      "limitations": "Producer package and transitive versions are recorded in sutramotion/services/ai_editor/hyperframes/package-lock.json."
+    },
+    {
+      "name": "GSAP",
+      "version": "3.14.2",
+      "source_url": "https://gsap.com/standard-license/",
+      "license": "GSAP Standard License",
+      "verification": "npm-lockfile",
+      "limitations": "Installed into the optional local image. Used for fixed seekable template animations."
+    },
+    {
+      "name": "HyperFrames optional Linux image",
+      "version": "Node 24.16.0; Chrome for Testing headless shell 155.0.8059.39; Debian FFmpeg 5.1.9 observed; Liberation Sans",
+      "source_url": "https://github.com/nodejs/docker-node",
+      "license": "Component-specific. Node MIT and notices; Chrome for Testing distribution terms and Chromium third-party notices; Debian FFmpeg build GPL with bundled notices; Debian fonts-liberation 1.07.4 GPL-2.0 with font exception.",
+      "verification": "pinned-base-image-and-package-lock",
+      "limitations": "The build resolves Debian Bookworm security updates at build time. The verification record pins the resulting local image digest and reports its binary versions."
     },
     {
       "name": "Node.js",

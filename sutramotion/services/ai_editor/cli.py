@@ -146,12 +146,15 @@ def enqueue(project: str, kind: str, expected_revision: int, asset: str | None =
             music: str | None = None, chronological: bool = True, mode: str | None = None,
             encoder: str = "cpu", gpu_lane: str = "auto", source_job: str | None = None, repair_gaps: bool = False,
             strength: str = "light", crop_percent: int = 4, allow_8bit: bool = False,
-            flight_ranges: Path | None = None) -> None:
+            flight_ranges: Path | None = None, composition: Path | None = None) -> None:
     """Queue analysis, stabilization, editing, preview, export or review with the shared worker."""
     from sutramotion.api.routes.ai_editor import QueueJob
 
     with local() as (store, actor):
         ranges = json.loads(flight_ranges.read_text(encoding="utf-8")) if flight_ranges else {}
+        if composition and composition.stat().st_size > 128 * 1024:
+            raise ValueError("HyperFrames composition parameters must fit in 128 KiB")
+        extension = json.loads(composition.read_text(encoding="utf-8")) if composition else None
         request = QueueJob.model_validate({"kind": kind, "expected_revision": expected_revision, "asset_id": asset,
                                            "clip_id": clip, "brief": brief, "start_ms": start_ms, "end_ms": end_ms,
                                            "style": style, "target_ms": target_ms, "depth": depth, "provider": provider,
@@ -159,7 +162,8 @@ def enqueue(project: str, kind: str, expected_revision: int, asset: str | None =
                                            "asset_ids": source or [], "music_asset_id": music, "chronological": chronological,
                                            "mode": mode, "encoder": encoder, "gpu_lane": gpu_lane,
                                            "source_job_id": source_job, "repair_gaps": repair_gaps, "strength": strength,
-                                           "crop_percent": crop_percent, "allow_8bit": allow_8bit, "source_ranges": ranges})
+                                           "crop_percent": crop_percent, "allow_8bit": allow_8bit, "source_ranges": ranges,
+                                           "composition": extension})
         if kind != "preview" and (start_ms is not None or end_ms is not None):
             raise ValueError("Select a range for preview jobs only")
         if backend == "mlt" and kind != "render":

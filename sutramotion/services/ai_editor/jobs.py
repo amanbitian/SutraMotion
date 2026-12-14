@@ -19,6 +19,7 @@ from sutramotion.services.ai_editor.store import CHUNK_BYTES, Store, write_json
 def capabilities(root: Path, *, verify: bool = False) -> dict:
     from sutramotion.gpu.editor_video import capability as amd_encode_capability
     from sutramotion.services.ai_editor.critic import configured_model as critic_model
+    from sutramotion.services.ai_editor.hyperframes.runtime import capabilities as hyperframes_capabilities
     from sutramotion.services.ai_editor.mlt import probe_mlt
     from sutramotion.services.ai_editor.speech import configured
     from sutramotion.services.ai_editor.vision import configured_model
@@ -56,7 +57,11 @@ def capabilities(root: Path, *, verify: bool = False) -> dict:
                                   "detail": "Independent review of rendered frame samples through the configured local model."},
                 "yt-dlp": {"available": False, "detected": shutil.which("yt-dlp") is not None, "detail": "Use the local picker with authorized media. Network ingestion requires separately enforced egress controls."},
                 "motionclone": {"available": False, "detail": "No licensed and verified local editor backend configured."},
-                "hyperframes": {"available": False, "detected": shutil.which("hyperframes") is not None, "detail": "Local HyperFrames execution is not enabled."},
+                "hyperframes": hyperframes_capabilities(root),
+                "live_composition": {"available": True, "detail": "Opt-in browser playback from owned source media."},
+                "motion_authoring": {"available": True, "version": 1},
+                "executable_skills": {"available": True, "version": 1},
+                "object_editing": {"available": True, "vision": bool(configured_model())},
                 "remotion": {"available": False, "detail": "Use a rendered MP4 from your motion project as an editor asset."},
                 "vision": {"configured": bool(configured_model()), "available": None if configured_model() else False,
                            "detail": "Opt-in local vision ranks decoded candidate ranges using a configured image-capable model."},
@@ -230,6 +235,10 @@ def handle(root: Path, queue: JobQueue, job: dict) -> None:
     if prior is not None:
         if kind == "ingest":
             store.cleanup_ingest(project_id, payload["upload_id"])
+        elif kind == "skill_run":
+            from sutramotion.services.ai_editor.skill_execution import apply_autonomous
+
+            apply_autonomous(store, job_id, project_id, payload, prior)
         return
     if kind == "ingest":
         with stage(queue, job_id, "Inspect and preserve original"):
@@ -247,11 +256,23 @@ def handle(root: Path, queue: JobQueue, job: dict) -> None:
     if kind in {"preview", "render"}:
         from sutramotion.services.ai_editor.render import render
 
-        label = "Render and verify video"
+        backend = payload.get("backend", "ffmpeg")
+        label = "Render and verify HyperFrames video" if backend == "hyperframes" else "Render and verify video"
         with stage(queue, job_id, label):
             output = store.path(f"job-{job_id}.mp4")
             max_bytes = store.export_budget(output)
-            if payload.get("backend") == "mlt":
+            if backend == "hyperframes":
+                from sutramotion.services.ai_editor.hyperframes.composition import Extension
+                from sutramotion.services.ai_editor.hyperframes.runtime import render as render_hyperframes
+
+                result = render_hyperframes(
+                    timeline, assets, store.asset_path, output, store.path("render-cache/hyperframes"), root=root,
+                    project_id=project_id, revision=payload["revision"], image_id=payload["renderer_image"],
+                    extension=Extension.model_validate(payload["composition"]), preview=kind == "preview",
+                    start_ms=payload.get("start_ms"), end_ms=payload.get("end_ms"), max_bytes=max_bytes,
+                    progress=lambda portion: queue.node_progress(job_id, label, portion),
+                )
+            elif backend == "mlt":
                 from sutramotion.services.ai_editor.mlt import render_mlt
 
                 selected = {clip.asset_id for track in timeline.active_tracks() for clip in track.clips}
@@ -284,6 +305,25 @@ def handle(root: Path, queue: JobQueue, job: dict) -> None:
                                     output, name=project["title"], max_bytes=store.export_budget(output))
     elif kind in {"analyze", "plan"}:
         result = _edit_job(store, job_id, timeline, assets, payload, plan=kind == "plan")
+    elif kind == "object_plan":
+        from sutramotion.services.ai_editor.director import object_plan
+        from sutramotion.services.ai_editor.objects import ObjectRequest
+
+        store.expect(project, payload["revision"])
+        with stage(queue, job_id, "Propose and validate object edits"):
+            result = object_plan(timeline, assets, ObjectRequest.model_validate(payload["request"]),
+                                 project_id=project_id, revision=payload["revision"])
+    elif kind in {"skill_run", "skill_builder"}:
+        from sutramotion.services.ai_editor.skill_execution import apply_autonomous, build_spec, execute
+
+        if kind == "skill_builder":
+            result = build_spec(store, job_id, project_id, timeline, assets, payload)
+        else:
+            result = execute(store, job_id, project_id, timeline, assets, payload)
+            checkpoint()
+            if store.complete(job_id, result):
+                apply_autonomous(store, job_id, project_id, payload, result)
+            return
     elif kind == "review":
         result = _review_job(store, job_id, timeline, assets, payload)
     elif kind == "stabilize":
@@ -304,6 +344,15 @@ def handle(root: Path, queue: JobQueue, job: dict) -> None:
                                       progress=lambda value: queue.node_progress(job_id, label, value))
                 derived = store.add_derived(project_id, job_id, output, asset, treatment)
                 result = {"asset_id": derived, "original_asset_id": asset_id, **treatment}
+    elif kind == "proxy":
+        from sutramotion.services.ai_editor.proxies import generate
+
+        if asset is None:
+            raise ValueError("Proxy source is no longer in this project")
+        label = "Generate and verify editing proxy"
+        with stage(queue, job_id, label):
+            result = generate(store, asset, payload["proxy_size"],
+                              lambda portion: queue.node_progress(job_id, label, portion))
     elif kind == "transcribe":
         from sutramotion.services.ai_editor.speech import transcribe
 

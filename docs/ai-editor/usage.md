@@ -6,6 +6,12 @@
 4. If your recording has speech, use the transcript job with a configured local backend, then review actual cue timing before placing captions. Manual caption entry works without models. For a short, choose portrait or square in Settings and use Crop or Cover where needed.
 5. Render a preview near the playhead, compare it to the source, and inspect the result. Queue the final MP4 or an editable interchange package. Download completed artifacts from **Jobs & exports**. Changing the timeline after queuing a job creates a new revision. Earlier job results remain associated with their original revision.
 
+Use [Live composition](live-preview.md) for source-backed review, optional editing proxies, and revision-aware composition edits.
+
+Use [Object-level editing](object-editing.md) to select and manipulate live layers or review a scoped natural-language draft before applying it.
+
+Use [Motion](advanced-motion.md) to author keyframes, reviewed components, transitions, cue synchronization and optional audio automation.
+
 ### Ripple edits and multi-source highlights
 
 Select a clip and choose **Ripple trim** or **Ripple delete** to close the removed time across the timeline. Clips crossing the removed range preserve the source media on either side. Later audio, overlays, captions and markers follow the cut. Locked tracks block edits that would change their contents. The regular trim still leaves other timeline timings in place.
@@ -46,3 +52,6 @@ sutramotion editor queue PROJECT interchange 1
 Use `result.timeline` from the plan job as the `timeline.json` file, or start from the [example timeline](examples/timeline.json) and replace its source ID. An interrupted CLI upload can resume using `--resume UPLOAD_ID` with the same original. `status`, `cancel`, `retry` and `restore` accept the IDs displayed by the editor.
 
 For OTIO, extract the package to a fresh directory, keep `media/` beside `timeline.otio`, and import through Kdenlive’s OTIO timeline command when available. Review the media inventory and effect portability notes in `sutramotion-manifest.json`. Use `sutramotion editor import-otio PROJECT timeline.otio media-map.json REVISION` to import back. The mapping JSON uses each relative OTIO media URL as a key and the corresponding existing local project asset ID as its value. Live Kdenlive import still needs verification on a host with Kdenlive installed.
+## Executable editing skills
+
+The [editing skill workflow](executable-skills.md) covers choosing and comparing skill versions, running or reviewing an editable draft, building an original reference-based skill, and approving scoped editorial preferences.

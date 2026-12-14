@@ -496,6 +496,38 @@ def approve(body:ApprovalBody,user=Depends(require_role("reviewer")),csrf=Depend
     except ValueError as exc:raise HTTPException(409,str(exc))
     finally:db.close()
 
+def _bundle_media_url(root: Path, project_id: str, path: Path) -> str | None:
+    projects_dir = root.resolve() / "projects"
+    expected = projects_dir / project_id / "build"
+    if expected.is_relative_to(projects_dir) and path.is_relative_to(expected):
+        return "/api/media/projects/" + quote(path.relative_to(projects_dir).as_posix())
+    return None
+
+
+@router.get("/project-covers")
+def list_project_covers(user=Depends(current_user)):
+    """Resolve registered covers in one read using the existing authenticated media route."""
+    root, _, connect = context()
+    db = connect()
+    covers = {}
+    try:
+        for row in db.execute("SELECT project_id, files FROM bundles ORDER BY created_at DESC, id DESC"):
+            project_id = row["project_id"]
+            if project_id in covers:
+                continue
+            try:
+                entry = json.loads(row["files"])["cover"]
+                path = Path(entry["path"]).resolve()
+                url = _bundle_media_url(root, project_id, path)
+                if url and path.is_file():
+                    covers[project_id] = url
+            except (KeyError, TypeError, ValueError, OSError):
+                continue
+        return {"covers": covers}
+    finally:
+        db.close()
+
+
 @router.get("/projects/{project_id}/bundles")
 def list_bundles(project_id:str,user=Depends(current_user)):
     root,_,connect=context();db=connect()
@@ -506,11 +538,9 @@ def list_bundles(project_id:str,user=Depends(current_user)):
             artifacts = {}
             for role, entry in json.loads(item.pop("files")).items():
                 path = Path(entry["path"]).resolve()
-                expected = root.resolve() / "projects" / project_id / "build"
-                if path.is_relative_to(expected):
-                    relative = path.relative_to(root.resolve() / "projects").as_posix()
+                if url := _bundle_media_url(root, project_id, path):
                     artifacts[role] = {**{k: entry[k] for k in ("bytes", "sha256")},
-                                       "url": "/api/media/projects/" + quote(relative)}
+                                       "url": url}
                     if role == "manifest_public":
                         try:
                             manifest = json.loads(path.read_text(encoding="utf-8"))

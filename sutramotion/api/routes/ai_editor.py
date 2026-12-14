@@ -7,12 +7,21 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
-from pydantic import Field
+from fastapi.responses import FileResponse, Response
+from pydantic import Field, TypeAdapter
 
 from sutramotion.api.auth import check_csrf, require_role
 from sutramotion.jobs.queue import JobQueue
+from sutramotion.services.ai_editor.hyperframes.composition import (
+    Extension as HyperFramesExtension,
+)
 from sutramotion.services.ai_editor.jobs import capabilities
+from sutramotion.services.ai_editor.objects import (
+    EditingOperation,
+    Feedback,
+    ObjectRequest,
+    Scope,
+)
 from sutramotion.services.ai_editor.operations import Edit
 from sutramotion.services.ai_editor.store import CHUNK_BYTES, Conflict, Store
 from sutramotion.services.ai_editor.timeline import ID, Clock, Strict, Timeline, Track
@@ -67,6 +76,25 @@ class Operations(Expected):
     dry_run: bool = True
 
 
+class ObjectInspection(Expected):
+    action: Literal["get_composition", "get_object", "get_visible_objects", "inspect_frame",
+                    "get_selection", "get_editable_properties"] = "inspect_frame"
+    scope: Scope
+    feedback: Feedback
+    object_id: ID | None = None
+
+
+class ObjectProposal(Expected):
+    request: ObjectRequest
+
+
+class ObjectPatch(Expected):
+    action: Literal["validate_patch", "preview_patch", "commit_revision", "discard_patch"] = "preview_patch"
+    scope: Scope | None = None
+    edits: list[EditingOperation] = Field(default_factory=list, max_length=16)
+    proposal_id: ID | None = None
+
+
 class Upload(Strict):
     name: str = Field(min_length=1, max_length=200)
     size: int = Field(gt=0, strict=True)
@@ -79,7 +107,7 @@ class FlightRanges(Strict):
 
 
 class QueueJob(Expected):
-    kind: Literal["preview", "render", "analyze", "plan", "transcribe", "interchange", "beats", "review", "stabilize"]
+    kind: Literal["preview", "render", "analyze", "plan", "transcribe", "interchange", "beats", "review", "stabilize", "proxy"]
     asset_id: ID | None = None
     asset_ids: list[ID] = Field(default_factory=list, max_length=4)
     music_asset_id: ID | None = None
@@ -97,7 +125,9 @@ class QueueJob(Expected):
     translate: bool = False
     vision: bool = False
     chronological: bool = True
-    backend: Literal["ffmpeg", "mlt"] = "ffmpeg"
+    backend: Literal["ffmpeg", "mlt", "hyperframes"] = "ffmpeg"
+    composition: HyperFramesExtension | None = None
+    proxy_size: Literal[360, 540, 720, 1080] | None = None
     encoder: Literal["cpu", "vaapi"] = "cpu"
     gpu_lane: Literal["auto", "youtube", "reel"] = "auto"
     source_job_id: ID | None = None
@@ -216,6 +246,103 @@ def restore(project_id: ID, body: Restore, actor=PRODUCER, csrf=CSRF, store=STOR
     with request_errors():
         return store.save(project_id, actor, body.expected_revision, None,
                           f"Restored revision {body.revision}", restore=body.revision)
+
+
+@router.post("/projects/{project_id}/object-inspection")
+def object_inspection(project_id: ID, body: ObjectInspection, actor=PRODUCER, csrf=CSRF, store=STORE):
+    from sutramotion.services.ai_editor.objects import inspect
+
+    with request_errors():
+        project = store.get(project_id, actor)
+        store.expect(project, body.expected_revision)
+        snapshot = inspect(Timeline.model_validate(project["timeline"]), body.scope, body.feedback,
+                           {item["id"]: item for item in project["assets"]})
+        rows = snapshot["objects"]
+        if body.action in {"get_object", "get_editable_properties"}:
+            rows = [row for row in rows if row["id"] == body.object_id]
+            if not rows:
+                raise LookupError("Object not found")
+        elif body.action == "get_visible_objects":
+            rows = [row for row in rows if row["visible"]]
+        elif body.action == "get_selection":
+            rows = [row for row in rows if row["id"] in body.scope.ids]
+        return {**snapshot, "project_id": project_id, "revision": project["revision"], "objects": rows}
+
+
+@router.post("/projects/{project_id}/object-proposals", status_code=202)
+def object_proposal(project_id: ID, body: ObjectProposal, actor=PRODUCER, csrf=CSRF, store=STORE):
+    with request_errors():
+        return store.enqueue(project_id, actor, "object_plan", body.expected_revision,
+                             {"request": body.request.model_dump(mode="json")})
+
+
+@router.post("/projects/{project_id}/object-patch")
+def object_patch(project_id: ID, body: ObjectPatch, actor=PRODUCER, csrf=CSRF, store=STORE):
+    from sutramotion.services.ai_editor.live import projection
+    from sutramotion.services.ai_editor.objects import apply
+
+    with request_errors():
+        project = store.get(project_id, actor)
+        store.expect(project, body.expected_revision)
+        if body.action == "discard_patch":
+            return projection(store, project_id, actor, body.expected_revision, None)
+        scope, edits, summary = body.scope, body.edits, "Edit composition objects"
+        approved = ()
+        if body.proposal_id:
+            if scope is not None or edits:
+                raise ValueError("Review a saved proposal as a whole")
+            job = store.job(project_id, actor, body.proposal_id)
+            if job["kind"] != "object_plan" or job["state"] != "completed" or not job["result"]:
+                raise ValueError("Choose a completed object proposal")
+            if job["revision"] != body.expected_revision:
+                raise Conflict("This proposal targets an earlier revision")
+            result = job["result"]
+            scope = Scope.model_validate(result["scope"])
+            from sutramotion.services.ai_editor.motion_components import Component
+
+            edits = TypeAdapter(list[EditingOperation]).validate_python(result["edits"])
+            approved = [Component.model_validate(value) for value in result.get("approved_components", [])]
+            summary = result["summary"]
+        if scope is None or not edits:
+            raise ValueError("There are no operations to apply")
+        working = apply(Timeline.model_validate(project["timeline"]), {item["id"]: item for item in project["assets"]},
+                        scope, edits, model=bool(body.proposal_id), approved=approved)
+        with closing(store.queue.connect()) as db:
+            store.verify_motion_cues(db, project_id, working)
+        if body.action == "commit_revision":
+            return store.save(project_id, actor, body.expected_revision, working,
+                              ("Object edits · " + summary)[:160])
+        result = {"summary": summary, "edits": [edit.model_dump(mode="json") for edit in edits]}
+        if body.action == "preview_patch":
+            result["projection"] = projection(store, project_id, actor, body.expected_revision, None, working=working)
+        return result
+
+
+@router.get("/motion-components")
+def list_motion_components(actor=PRODUCER):
+    from sutramotion.services.ai_editor.motion_components import registry
+
+    return registry()
+
+
+@router.get("/motion-components/{template}/preview")
+def motion_component_preview(template: ID, actor=PRODUCER):
+    from sutramotion.services.ai_editor.motion_components import (
+        ADAPTERS,
+        CATALOG,
+        example,
+        layout_svg,
+        svg,
+    )
+
+    if template in CATALOG:
+        image = svg(example(template), cover=True)
+    elif ADAPTERS.get(template, ("", "", ""))[2] == "layout":
+        image = layout_svg(template)
+    else:
+        raise HTTPException(404, "No editable preview for this component")
+    return Response(image, media_type="image/svg+xml",
+                    headers={"Cache-Control": "private, max-age=3600", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
 
 
 @router.post("/projects/{project_id}/import-otio", status_code=201)
@@ -338,6 +465,33 @@ def thumbnail(project_id: ID, asset_id: ID, actor=PRODUCER, store=STORE):
         if item is None or not item.get("thumbnail") or not path.is_file():
             raise LookupError("Asset thumbnail not available")
         return FileResponse(path, media_type="image/jpeg", headers=PRIVATE_HEADERS)
+
+
+@router.get("/projects/{project_id}/live")
+def live_composition(project_id: ID, revision: int = Query(ge=0), since: int | None = Query(None, ge=0),
+                     actor=PRODUCER, store=STORE):
+    from sutramotion.services.ai_editor.live import projection
+
+    with request_errors():
+        return projection(store, project_id, actor, revision, since)
+
+
+@router.get("/projects/{project_id}/assets/{asset_id}/proxy/{size}/{artifact}")
+def proxy_asset(project_id: ID, asset_id: ID, size: int,
+                artifact: Literal["video", "thumbnail"], actor=PRODUCER, store=STORE):
+    from sutramotion.services.ai_editor.proxies import lookup
+
+    with request_errors(), closing(store.queue.connect()) as db:
+        store.project(db, project_id, actor)
+        asset = store.assets(db, project_id).get(asset_id)
+        cached = lookup(store, asset, size) if asset and asset["kind"] == "video" else None
+        if cached is None:
+            raise LookupError("Proxy unavailable")
+        video, thumbnail, _ = cached
+        if artifact == "thumbnail" and not thumbnail.is_file():
+            raise LookupError("Proxy thumbnail unavailable")
+        return FileResponse(video if artifact == "video" else thumbnail,
+                            media_type="video/mp4" if artifact == "video" else "image/jpeg", headers=PRIVATE_HEADERS)
 
 
 @router.get("/projects/{project_id}/jobs")

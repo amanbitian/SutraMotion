@@ -88,3 +88,24 @@ CREATE TABLE IF NOT EXISTS editor_review_notes (
 CREATE INDEX IF NOT EXISTS ix_editor_projects_owner ON editor_projects(owner_id, updated_at);
 CREATE INDEX IF NOT EXISTS ix_editor_uploads_project ON editor_uploads(project_id);
 CREATE INDEX IF NOT EXISTS ix_editor_review_revision ON editor_review_notes(project_id, revision, time_ms);
+
+CREATE TABLE IF NOT EXISTS editor_skill_versions (
+    owner_id INTEGER NOT NULL REFERENCES users(id), skill_id TEXT NOT NULL, version TEXT NOT NULL,
+    manifest TEXT, digest TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('enabled','disabled','quarantined')),
+    reason TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(owner_id, skill_id, version)
+);
+CREATE TABLE IF NOT EXISTS editor_skill_pins (
+    project_id TEXT PRIMARY KEY REFERENCES editor_projects(id), owner_id INTEGER NOT NULL REFERENCES users(id),
+    skill_id TEXT NOT NULL, version TEXT NOT NULL, digest TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS editor_skill_decisions (
+    job_id TEXT PRIMARY KEY REFERENCES jobs(id), project_id TEXT NOT NULL REFERENCES editor_projects(id),
+    author_id INTEGER NOT NULL REFERENCES users(id), action TEXT NOT NULL CHECK(action IN ('accepted','rejected')),
+    revision INTEGER NOT NULL, note TEXT NOT NULL, created_at TEXT NOT NULL,
+    FOREIGN KEY(project_id, revision) REFERENCES editor_revisions(project_id, revision)
+);
+CREATE TABLE IF NOT EXISTS editor_preferences (
+    owner_id INTEGER NOT NULL REFERENCES users(id), id TEXT NOT NULL, version INTEGER NOT NULL,
+    document TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('pending','approved','disabled')),
+    created_at TEXT NOT NULL, restored_from INTEGER, PRIMARY KEY(owner_id, id, version)
+);

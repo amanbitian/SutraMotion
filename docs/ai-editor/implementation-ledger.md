@@ -1,5 +1,14 @@
 # Implementation ledger
 
+## HyperFrames Phase 1
+
+| Checkpoint | Implementation |
+| --- | --- |
+| Revision contract | Typed graphics extend a render request. The compiler reads the same immutable timeline and project originals as the existing worker. |
+| Renderer | Pinned producer runs inside a bounded, network-disabled Linux container. Preview, export, single-frame capture, and alpha intermediates use the same compiler. |
+| Editor integration | Verified runtime capability, existing preview and export controls, queue progress, cancellation, retry, media verification and checksum cache. |
+| Setup and evidence | See [HyperFrames Phase 1](hyperframes.md) and the pinned dependency manifest. |
+
 ## Real DJI and FPV follow-up
 
 | Work item | Checkpoint |
@@ -36,11 +45,18 @@ The [remaining checklist](remaining.md) separates open implementation from live 
 | Analysis and provider adapters | Silent motion analysis and beat evidence exercise real sources. CSV and GPX alignment, local transcript contracts, bounded text proposals and opt-in vision are implemented. Live ASR and model calls require provisioned software and checkpoints. |
 | Upstream audit and interchange | Ten pinned source audits, 252 primary rows, eight reviewed skill mappings, native OTIO packaging/import and optional restricted MLT. Independent OTIO, MLT and Kdenlive checks require those tools. |
 | Verification | Real outputs, browser observation, baseline issues and test records are in [verification](verification.md). |
+| HyperFrames live preview | The shared compiler, browser monitor, editing proxies, and measured preview/export comparison are in [Phase 2](live-preview.md). |
+| Object-level editing | Stable selection, gesture and inspector edits, bounded director proposals, revision review, and real browser and export fixtures are in [Phase 3](object-editing.md). |
+| Advanced motion | Versioned keyframes, a shared frame evaluator, a reviewed component registry, native intermediates and export evidence are in [Phase 4](advanced-motion.md). |
+| Executable editing skills | Data-only manifests, an existing-worker execution path, private live drafts, reviewed package lifecycle, authorized reference builder and versioned editorial feedback are in [Phase 5](executable-skills.md). |
+| Real-footage verification and Presenter handover | The local provider workflow and deployment selector fix are in [Phase 6](phase6-verification.md). |
+| DJI title and edge attribution | The approved revision, source comparison and renderer control are in [Phase 7](phase7-dji-edit.md). |
+| DJI title entrance | The frame-by-frame inspection, grouped fade and local review are in [Phase 8](phase8-dji-entrance.md). |
 
 ## Remaining implementation
 
-- The exact FFmpeg Skill contract and MCP transport, local HyperFrames and Remotion adapters, and complete renderer and style parity remain open. Existing scene renderers provide related local workflows. The editor can ingest their exported files through the media picker.
-- Dedicated workflow coverage remains incomplete for speech-aware short selection, speaker and cursor tracking, style recipes and reference analysis, higher-order timeline effects, source proxies, waveform display, and editing-generated scene handoff.
+- The exact FFmpeg Skill contract and MCP transport, a local Remotion adapter, and complete renderer and style parity remain open. The [HyperFrames Phase 1](hyperframes.md) adapter is available for its supported subset.
+- Dedicated workflow coverage remains incomplete for speech-aware short selection, speaker and cursor tracking, style recipes and reference analysis, higher-order timeline effects, waveform display, and editing-generated scene handoff.
 - FPV analysis uses frame evidence and heuristics. Embedded DJI gyro and binary Blackbox decoding, Gyroflow runs, robust maneuver recognition, and musical phrase synchronization still require implementation. Optical stabilization and optional overlays from exported logs are available.
 - Network intake needs enforced egress restrictions before enabling yt-dlp. MotionClone requires a reviewed license, runtime and checkpoint. Reviewed registry metadata is searchable. Installer, updater, quarantine controls and renderer bake-off remain open.
 - Editorial review scoring, face-safe layout analysis, speech intelligibility, and policy-driven hard gates remain open. The current renderer verifies decoded output, timestamps and audio clipping, and samples dark or quiet intervals for review.

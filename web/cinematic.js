@@ -1,3 +1,5 @@
+import {galleryThumbnail, skillGallery} from './gallery.js';
+
 const route = '/api/cinematic';
 const working = ['queued', 'running'];
 const finished = ['failed', 'cancelled', 'interrupted', 'quarantined'];
@@ -62,7 +64,9 @@ export function cinematicStudio({app, api, esc, isActive, notify}) {
     function projectList() {
         return `<div class="anime-list">${catalog.projects.map(item => `<button type="button" data-cinematic="open"
             data-id="${esc(item.id)}" class="anime-episode-item ${item.id === selected ? 'selected' : ''}"
-            aria-pressed="${item.id === selected}"><span><strong>${esc(item.title)}</strong>
+            aria-pressed="${item.id === selected}">
+            ${galleryThumbnail(item.state === 'completed' ? route + '/' + encodeURIComponent(item.id) + '/files/cover' : '', '—')}
+            <span><strong>${esc(item.title)}</strong>
             <small>${item.output === 'h3' ? 'H3 guided render' : '3D playblast'} · ${esc(item.format)}</small></span>${chip(item.state)}</button>`).join('')
             || '<p class="subtle">Cinematic projects appear here after queuing.</p>'}</div>`;
     }
@@ -265,6 +269,7 @@ export function cinematicStudio({app, api, esc, isActive, notify}) {
     return {view(producer) {
         canProduce = producer;
         queueMicrotask(() => void load(producer));
-        return '<div id="cinematic-pane"><p class="subtle">Loading cinematic projects…</p></div>';
+        return skillGallery('Cinematic Studio')
+            + '<div id="cinematic-pane"><p class="subtle">Loading cinematic projects…</p></div>';
     }, load};
 }

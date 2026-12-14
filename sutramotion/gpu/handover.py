@@ -17,7 +17,7 @@ from sutramotion.gpu import gateway, model_contract
 
 HOLDER = "sutramotion-presenter"
 TTL = 180.0
-_held: dict[str, dict] = {}  # lane -> {"lease", "token", "model", "context", "stop", "thread"}
+_held: dict[str, dict] = {}
 _job: ContextVar[bool] = ContextVar("presenter_job", default=False)
 
 
@@ -25,12 +25,18 @@ def _status() -> dict:
     return gateway._request("/api/status", 10, role="presenter")
 
 
-def _serving(lane: str) -> tuple[str | None, int | None, int]:
-    """The chat model serving a lane, its context window and how many requests it is answering."""
-    for server in _status().get("servers") or []:
+def _serving(lane: str) -> tuple[str | None, int | None, str | None]:
+    """Capture the running model and its original deployment selector before unloading."""
+    status = _status()
+    for server in status.get("servers") or []:
         if lane in (server.get("lane_keys") or []) and server.get("alive"):
-            return server.get("model"), server.get("context_window"), int(server.get("inflight") or 0)
-    return None, None, 0
+            model = server.get("model")
+            profile = status.get("profile") or {}
+            entries = profile.get("models") or ([profile["model"]] if isinstance(profile.get("model"), dict) else [])
+            source = next((item["model"] for item in entries if isinstance(item, dict)
+                           and item.get("lane") == lane and isinstance(item.get("model"), str) and item["model"]), model)
+            return model, server.get("context_window"), source
+    return None, None, None
 
 
 def _renew(lane: str) -> None:
@@ -44,7 +50,7 @@ def _renew(lane: str) -> None:
 
 
 def _borrow(lane: str) -> None:
-    model, context, _ = _serving(lane)
+    model, context, source = _serving(lane)
     if model:
         # Conditional on that model still serving the lane; waits for running requests to finish.
         gateway._request("/api/unload", 300, role="presenter", payload={"lane": lane, "model": model})
@@ -52,22 +58,22 @@ def _borrow(lane: str) -> None:
         lease = gateway._request("/api/leases", 10, role="presenter", payload={
             "holder": HOLDER, "lanes": [lane], "kind": "presenter", "ttl_s": TTL, "pid": os.getpid()})
     except RuntimeError:
-        _restore(lane, model, context)
+        _restore(lane, model, context, source)
         raise
     stop = Event()
-    _held[lane] = {"lease": lease["id"], "token": lease["token"], "model": model, "context": context,
+    _held[lane] = {"lease": lease["id"], "token": lease["token"], "model": model, "context": context, "source": source,
                    "stop": stop}
     _held[lane]["thread"] = Thread(target=_renew, args=(lane,), daemon=True)
     _held[lane]["thread"].start()
 
 
-def _restore(lane: str, model: str | None, context: int | None) -> None:
+def _restore(lane: str, model: str | None, context: int | None, source: str | None) -> None:
     if not model:
         return
     try:
         # Through the contract, so the model comes back in coding-agent mode (reasoning budget -1), not the
         # studio's default of budget 0, which makes it reject every chat request.
-        model_contract.deploy(model, lane, context or model_contract.MIN_CONTEXT)
+        model_contract.deploy(model, lane, context or model_contract.MIN_CONTEXT, source=source or model)
     except RuntimeError as exc:
         # Not fatal: the video is done. Dual GPU Studio can load it again on the next chat request.
         print(f"[presenter] could not reload {model} on {lane}: {exc}", file=sys.stderr, flush=True)
@@ -84,7 +90,7 @@ def _give_back(lane: str) -> None:
                          payload={"token": held["token"]})
     except RuntimeError as exc:
         print(f"[presenter] could not release the {lane} lease: {exc}", file=sys.stderr, flush=True)
-    _restore(lane, held["model"], held["context"])
+    _restore(lane, held["model"], held["context"], held["source"])
 
 
 def holds(lane: str) -> bool:

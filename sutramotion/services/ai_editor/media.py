@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import math
 from fractions import Fraction
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from sutramotion.jobs.cancellation import checkpoint
 from sutramotion.media.ffmpeg import run_ffmpeg
@@ -21,7 +21,7 @@ STILL_FORMATS = {"png_pipe", "jpeg_pipe", "webp_pipe"}
 DJI_TRACKS = {"dji meta", "dji dbgi"}
 
 
-def safe_input(path: Path) -> list[str]:
+def safe_input(path: PurePath) -> list[str]:
     demuxer = FORMATS.get(path.suffix.lower())
     if demuxer is None:
         raise ValueError("Unsupported local media extension")

@@ -1,0 +1,362 @@
+{
+  "classic-blueprint": {
+    "edition": "standard",
+    "engine": "classic",
+    "files": {
+      "mp4": "755f3de6e727b7c4cb2a14a528861d14c43627bf47d44c72929a4311a3c03f28",
+      "webp": "168f440f18a5b2ec013bb1863f6ed245ad4ba5531f181247ae0fa07f57956413"
+    },
+    "fingerprint": "c1e6bf0a93da8190ddda3800c371587a288b1f75011d4a861aa4a22c2f6196ab",
+    "style": "blueprint"
+  },
+  "classic-ink": {
+    "edition": "standard",
+    "engine": "classic",
+    "files": {
+      "mp4": "bc8fc282fa7f85cb0c3cfa4fb5544c7888d19fab841b1d92551df3e0a05be1d3",
+      "webp": "3616a56073ea2cdb85b2e000a2d22566e94ed5c7f15f0d31220b6ebe38f44b74"
+    },
+    "fingerprint": "01dbfab214ba06f29ca9697c2e303734b3e50de9b155320b934ea725e9668b4b",
+    "style": "ink"
+  },
+  "classic-math_dark": {
+    "edition": "standard",
+    "engine": "classic",
+    "files": {
+      "mp4": "79a3428695b85f22eb3df4276dcccee0715ec96d00b164a7a494c9fccb898976",
+      "webp": "0c132052218f68fc13cf30fa7600d6680086a2947b8d96f4225288d3449a6cb1"
+    },
+    "fingerprint": "4ffd251ffccf58472f3a064f9ad88a85bcb7c22ac7a829491b4b6b4e1b8d00f4",
+    "style": "math_dark"
+  },
+  "classic-neon": {
+    "edition": "standard",
+    "engine": "classic",
+    "files": {
+      "mp4": "c06bd355fd0d957d91dd3d15fc448f4997ef347761e8b8da142605273174752c",
+      "webp": "badbd538a2e558f3f9056fe5db9c7d7c7ebbd6ac8e66bab1e22ce34c4af87758"
+    },
+    "fingerprint": "202bc33d96b71e9bd24f0d7949aa04c51e4233449053ed7520123910b8e702b1",
+    "style": "neon"
+  },
+  "classic-paper_cut": {
+    "edition": "standard",
+    "engine": "classic",
+    "files": {
+      "mp4": "59784189dbd86cd283661786acc20d069bf7d82d2cb2199bcfcd97216903d0ba",
+      "webp": "73e61e93a396c535da109579d2135205cacc93ff4835c94d2c3522993370aeef"
+    },
+    "fingerprint": "0acba165c09c0da61cb74d83e289fe55a56a311570f9be9e8dca0612e33ebe29",
+    "style": "paper_cut"
+  },
+  "classic-pixel": {
+    "edition": "standard",
+    "engine": "classic",
+    "files": {
+      "mp4": "4ee3ae7e4b0e05b11a8a651ea7a8ec75525ab34aed23696f2b376723156ee6fa",
+      "webp": "618677a28541994ddaa4d99e65ff5ae46f522e6e1882e01cebe7bb7b441ae499"
+    },
+    "fingerprint": "a69a9226c1b255eb608362ef353f85de7ba4941879d5e2bd7bea91923a0d681d",
+    "style": "pixel"
+  },
+  "classic-platformer": {
+    "edition": "standard",
+    "engine": "classic",
+    "files": {
+      "mp4": "8b142c04f1a7d880f7e8867c4c9bf535ab7475d93ba665f0e1776ffe0fc1ac47",
+      "webp": "0d465438351404172864fc87d73c390c697f7ccf53629a620b1e1b8739e28979"
+    },
+    "fingerprint": "665c946fc0d5f663106a6d0b16a64b007d0b0e4f74b5da855c674455d692abaa",
+    "style": "platformer"
+  },
+  "classic-soft_shapes": {
+    "edition": "standard",
+    "engine": "classic",
+    "files": {
+      "mp4": "2af6709b35d43a31b81efa334f090b03bc528bd77c96ad4a22377efc82515d1c",
+      "webp": "32b2c75f2e3d300fe1bf71c5246dd518611bbddd3a51a6e25b7f3975a34d842d"
+    },
+    "fingerprint": "6bc9ba52634e8cc9ee615658a72e3fd01eef65dce5e463affdb63eaf4a223ad9",
+    "style": "soft_shapes"
+  },
+  "classic-swiss": {
+    "edition": "standard",
+    "engine": "classic",
+    "files": {
+      "mp4": "e43091d8f74e1ebfc74f1191a589dea3eaf6a4d5da9e61bfd5ef125785ccc43b",
+      "webp": "0a203b750454e399243f1523cc6475c18ae048ff8b938ab1e5f82a201cc62cdb"
+    },
+    "fingerprint": "1ad9423400acdf4bfecd15f1cc2c9c1118432d1eaf72c80b991e5329b9e874ec",
+    "style": "swiss"
+  },
+  "classic-whiteboard": {
+    "edition": "standard",
+    "engine": "classic",
+    "files": {
+      "mp4": "0e2549041974887ef59c5092e1f8d5989f7165d605b036196dd1ddf3499a62f1",
+      "webp": "8412a61aa64545cbbab0b436c1059dc2185b681abc8a8799d90b16160f7fec4d"
+    },
+    "fingerprint": "138a183358cd6b9b4e33ba00312ed2764e7a6805d659dd8ee5386751eb20b357",
+    "style": "whiteboard"
+  },
+  "programmable-crayon_sketch-1.0.0": {
+    "edition": "1.0.0",
+    "engine": "programmable",
+    "files": {
+      "mp4": "77e24544e0eea72f8b8bba4b966bf20773ee26133adeecf18b7751862b7f1856",
+      "webp": "e54b8651d5aa35f9629df8147894a6c6d042ebd65f0815a44efcce17711b2259"
+    },
+    "fingerprint": "bd381ab7237acbe16dc16caf67b9869c134b4969ef62f7c1dd1fc13b2fdba0d2",
+    "style": "crayon_sketch"
+  },
+  "programmable-crt_terminal-1.0.0": {
+    "edition": "1.0.0",
+    "engine": "programmable",
+    "files": {
+      "mp4": "6374ab3072c0f919ea54cb6c12ada79a3167e2aa824a7f5e60861f47ea92dc17",
+      "webp": "9065465ed071067defafece9df383d691b9655e6b31fb45b7517be282dd6017f"
+    },
+    "fingerprint": "8824d53b3d6359d8597a3034259cca99edd23370d6410a16a95ecab73f6938fd",
+    "style": "crt_terminal"
+  },
+  "programmable-isometric_simulation-1.0.0": {
+    "edition": "1.0.0",
+    "engine": "programmable",
+    "files": {
+      "mp4": "a0f4197854fd0e0c8835279ee368da13ee6ef9e4b16883613b419b635375f345",
+      "webp": "04bb6ef77990dc9ea68fc05ee4203b1113cedc710d44350cea5416a117000f2a"
+    },
+    "fingerprint": "c76a011f9496e6eb602fc2176c3a6df87a0b6ac2bee256a7617998a82e41286d",
+    "style": "isometric_simulation"
+  },
+  "programmable-micro_world-1.0.0": {
+    "edition": "1.0.0",
+    "engine": "programmable",
+    "files": {
+      "mp4": "2ed6ad3306d0e76129299ff7d8dead4ceb2cea1ad2fa82d01d62a491b41cbd1f",
+      "webp": "ec9186695b1c08c444fd97b132f9757d16e2baf8cd82c8d919a966809a9c3136"
+    },
+    "fingerprint": "c6dd306868a56306047c892412eb4257626098a7d4683e11f40e8b4339cfa251",
+    "style": "micro_world"
+  },
+  "programmable-paper_physics-1.0.0": {
+    "edition": "1.0.0",
+    "engine": "programmable",
+    "files": {
+      "mp4": "cec4b98c5b00e5354307690920bfa1affa9439f6963cd8d952704986e25b4b59",
+      "webp": "af349dc610c4484e6d2795145cc7cde0737751a9e5a00eeb7a343464d0e1d93c"
+    },
+    "fingerprint": "900b4029091c2ce1fae75d17864acf04651053ccf25b7d3bdaef91783227a5e5",
+    "style": "paper_physics"
+  },
+  "programmable-pixel_science-1.0.0": {
+    "edition": "1.0.0",
+    "engine": "programmable",
+    "files": {
+      "mp4": "efc67c8f7ef3fcaed70f089e83d2b5074efe75cf4912f31431843ee4be38724d",
+      "webp": "c8339fb8712793d07de32a164282358346634412cd76913a3fc2ff1a10df8e22"
+    },
+    "fingerprint": "fa5167c717f80cdb0ae0ae2a78b1acf1a03317decaada52cf09b2eed26ddce30",
+    "style": "pixel_science"
+  },
+  "threejs-blueprint-enhanced": {
+    "edition": "enhanced",
+    "engine": "threejs",
+    "files": {
+      "mp4": "b6f93d501daa5a0dee182854dee60f6b0f4c1a775bb409ab19ad08f0e34f6af9",
+      "webp": "30dc5e4a52b6840365495b88d9cb56aad562cc2600153144f2f13aa5fe2d03cc"
+    },
+    "fingerprint": "d0379ebbfdf2aa5f1e65f2b9411201d511d0fc52bf7a43f8595b3e104fdfa336",
+    "style": "blueprint"
+  },
+  "threejs-blueprint-legacy": {
+    "edition": "legacy",
+    "engine": "threejs",
+    "files": {
+      "mp4": "0e72a1d73e9d22312790698a7ead05aacffcef2004c6ca672ff0c7d3e3f4cd11",
+      "webp": "7d4b2c210d441dbaf62a8f1b02ba793021e14b8bea7634aa285f86877aa8895c"
+    },
+    "fingerprint": "57d0f6a4f5aa3b56044dc10be5ed82f1de96fa033986b07955052609c4224f01",
+    "style": "blueprint"
+  },
+  "threejs-ink-enhanced": {
+    "edition": "enhanced",
+    "engine": "threejs",
+    "files": {
+      "mp4": "44b05d94744e990eb585b8fed90b65d0af7feed17655b9369257428e297f64a0",
+      "webp": "d2ea8d7d82d0ce20a9b9597cba57ffd969a40af0994a5e4f4590a5c99303ec9f"
+    },
+    "fingerprint": "2908b21abca3d4fcde29bf8154eefc8b08db6803003a73626a99eb433d957f86",
+    "style": "ink"
+  },
+  "threejs-ink-legacy": {
+    "edition": "legacy",
+    "engine": "threejs",
+    "files": {
+      "mp4": "052c192a3ad93b212b0f52ae2b095059381338fa2d12a713ec8367b471029288",
+      "webp": "43917e84f774b5c899ca546e00b92b9f4d94de49c486396b6d7316ce4af16363"
+    },
+    "fingerprint": "eeb58b23a86ce28c4a8f73412a43e201f5e018f188511c60fbba9f0c2861efc9",
+    "style": "ink"
+  },
+  "threejs-math_dark-enhanced": {
+    "edition": "enhanced",
+    "engine": "threejs",
+    "files": {
+      "mp4": "13af45f9ae738b3449e9943b35784dbdce11928ae52fafb09a7666170f40cd6b",
+      "webp": "c80898b55f3e6a8fcb0fae52ea9a80e22295479c96f8473f57574347c1c4e5a9"
+    },
+    "fingerprint": "f4102c14919fb371b0a172ca9e12eb8fa594377652a2debcf4a07e0c831e970c",
+    "style": "math_dark"
+  },
+  "threejs-math_dark-legacy": {
+    "edition": "legacy",
+    "engine": "threejs",
+    "files": {
+      "mp4": "2ac39c2b90cae3981b0f1c7874697b7876f3bf9847755fd8fce469288b6c826c",
+      "webp": "f446a0a2be9767e9384b77a0af528c953c7e5bb371c72fabb557ee23fa0ef81f"
+    },
+    "fingerprint": "cbe390bc6a8aed067984ef18dcdf65644e09336501808c585fc933a1dd1873d9",
+    "style": "math_dark"
+  },
+  "threejs-neon-enhanced": {
+    "edition": "enhanced",
+    "engine": "threejs",
+    "files": {
+      "mp4": "faadba2e1ca1cd6b2f2248ed03f156a85c2ef6e198bf85caf774b546f13d4c63",
+      "webp": "bbc4a9ea6962832c82583a6d56d65902d65c19f983c163f2a1d2975cf4fbd475"
+    },
+    "fingerprint": "9036cd86140b9726d84deb542420229b51cd277e2e92a6f5a69f894a7bd1a3c3",
+    "style": "neon"
+  },
+  "threejs-neon-legacy": {
+    "edition": "legacy",
+    "engine": "threejs",
+    "files": {
+      "mp4": "d8598457fd7478a8264639824f13a733d78f55de04fd29c32a02f20ad5bcc828",
+      "webp": "e9091f603f78759a76d9e424856c34e8ec84d73ad0f240aedd3579c4acfeaa94"
+    },
+    "fingerprint": "6d2005ca4093e61fb960d2d4adef65e6803fbddb045dfcf241394a7cff7a64e8",
+    "style": "neon"
+  },
+  "threejs-paper_cut-enhanced": {
+    "edition": "enhanced",
+    "engine": "threejs",
+    "files": {
+      "mp4": "cefc2bd1738d968ea2ad748d51b38135b0df684f081f7affcbf127b350e9ef27",
+      "webp": "536905321dc6d14d291c1bd91327ce31ebc18ea0226c37858e8958ea8b314798"
+    },
+    "fingerprint": "8c658bf544eaa7f762ccc1aadfe762a47b9cc3c1c9a2d6df306bef2ef24620b5",
+    "style": "paper_cut"
+  },
+  "threejs-paper_cut-legacy": {
+    "edition": "legacy",
+    "engine": "threejs",
+    "files": {
+      "mp4": "30fcf43d8a99b54bcfb787e18d30f0ce2683f1efa294c2fc3810721930be1414",
+      "webp": "9fe27617599903b386475358ad113618d1c162510ce37aaa2bc2fc3817a0c0db"
+    },
+    "fingerprint": "dd97625fa63a6e4e54bd1c5ba992158630721163fd784b0da76751da9e2f9a33",
+    "style": "paper_cut"
+  },
+  "threejs-pixel-enhanced": {
+    "edition": "enhanced",
+    "engine": "threejs",
+    "files": {
+      "mp4": "9b71f27408bcc60d25acdc6df33d807f4d043c8cb34a04097aa9a60aa54c41b2",
+      "webp": "2cdcd19865a96d94bbbb4f6fc334cb0fe02263059d89fdf3783c290f69c2647c"
+    },
+    "fingerprint": "c594019b5948f2d5a362e692e6e916d97bdb9fcd7ef66cd6fa442ca1ba267ce0",
+    "style": "pixel"
+  },
+  "threejs-pixel-legacy": {
+    "edition": "legacy",
+    "engine": "threejs",
+    "files": {
+      "mp4": "946ecc8d37082020f6d49fa183d4f08ea313d58335cc35ef7a7536111108a9c5",
+      "webp": "2ce1fc40c1705c6b3a194fa529b048961511a2a81fdd822fb61e0992dfb8b8d7"
+    },
+    "fingerprint": "d7d3705706a691f511d3b672293d7abcc930d6cbcff1d1f0b6e73213617dcb4d",
+    "style": "pixel"
+  },
+  "threejs-platformer-enhanced": {
+    "edition": "enhanced",
+    "engine": "threejs",
+    "files": {
+      "mp4": "29ca7d438243615593613a6470cb3ebb91756fe6718338d005ea2281d10430df",
+      "webp": "cd435188e7003a4318125a1816d5ed48e01ba5345e338a3e98142311b23c9553"
+    },
+    "fingerprint": "de1b2e85032c85f54ce582a0f4db689b072a39882a89d59d704e464ebe2fb0da",
+    "style": "platformer"
+  },
+  "threejs-platformer-legacy": {
+    "edition": "legacy",
+    "engine": "threejs",
+    "files": {
+      "mp4": "aa0ac5427afc615d92e3b10ac6013d94a0189d8d4f4da7253e2cd09545a361f0",
+      "webp": "265b17adf65be4152b4bae074951af02acd326caf820589a3f0a7c4b574ce188"
+    },
+    "fingerprint": "d8371382647335d0f4cfde3027bc458c54b18d282427f49043c129ddfc7a49aa",
+    "style": "platformer"
+  },
+  "threejs-soft_shapes-enhanced": {
+    "edition": "enhanced",
+    "engine": "threejs",
+    "files": {
+      "mp4": "02c2b6e6ffc9bae86f4c53bb555732141fe6d8ef43fb45a7494964bcf27e38de",
+      "webp": "460ed239a0a8659233ec80c6dc703b094e4528f3988f51619933071779648883"
+    },
+    "fingerprint": "84dcaef6ac0acbdafadad4fe50ca2e080415e0e98b006be70e211e544dcc9a7e",
+    "style": "soft_shapes"
+  },
+  "threejs-soft_shapes-legacy": {
+    "edition": "legacy",
+    "engine": "threejs",
+    "files": {
+      "mp4": "67896f97491806fc7bde398bf57761d5c03babbaca3a360bd82673271908f4d6",
+      "webp": "0a319d86d39ddcb9356736b009cc51c6a06530b4be94ccd971fb8873a9a65238"
+    },
+    "fingerprint": "219c25d963e8cc99da896c14008ff095e266a3d93062c6551221c6ba8fb605c1",
+    "style": "soft_shapes"
+  },
+  "threejs-swiss-enhanced": {
+    "edition": "enhanced",
+    "engine": "threejs",
+    "files": {
+      "mp4": "dc570af88fa7b0013cdf1bf2078cb5013d103948ee587f03b2a38efddcc66c27",
+      "webp": "8e4e6018972132d359fe06d2e09e4ecccd2b803e9a097f1f708e4f337002664a"
+    },
+    "fingerprint": "9d78b8eec108a38712ee4e45aa42d79c139a1b54a9ad2b8776366b2c31386e62",
+    "style": "swiss"
+  },
+  "threejs-swiss-legacy": {
+    "edition": "legacy",
+    "engine": "threejs",
+    "files": {
+      "mp4": "181e9b47d94713251169d30ce8895f44d492ae8c685a507d8a0befb46a6740c6",
+      "webp": "711702cc687924d87ca0cabd6bf25972ab6a979ad7c89e8718194f876d63dee2"
+    },
+    "fingerprint": "4627102b753ccb364e0ed83acc1aa5deb5694898242f0cc77ad154461beb7542",
+    "style": "swiss"
+  },
+  "threejs-whiteboard-enhanced": {
+    "edition": "enhanced",
+    "engine": "threejs",
+    "files": {
+      "mp4": "0a41b48159971b8d20408748a30c016d9d158c65b95c5b2eb9e35b020ad3a6e4",
+      "webp": "253d5faf9d77be5a892b80126315aea1f7d572d969b9ac2d313110b58c9806d9"
+    },
+    "fingerprint": "49a4d19059a98db9961a894a62f703cdd83af62388d4f82b7d616fd05192cca0",
+    "style": "whiteboard"
+  },
+  "threejs-whiteboard-legacy": {
+    "edition": "legacy",
+    "engine": "threejs",
+    "files": {
+      "mp4": "1a2d732b1408765c4cb032aedb56f33e99503818a40595bbafc69aebf6ad1bc5",
+      "webp": "0b02262d4b41bde3be24f64cf82cfd9ce518a6b941ac9d5ac77a728a6a8431c5"
+    },
+    "fingerprint": "848273c22a9aad7e831b7dc701bb763355c356b34a4cfc8c36bf4787c33d6307",
+    "style": "whiteboard"
+  }
+}

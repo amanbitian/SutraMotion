@@ -2,7 +2,7 @@ from sutramotion.gpu import gateway, handover
 from sutramotion.services import presenter_editor
 
 
-def fake_gateway(monkeypatch, serving="Qwen4"):
+def fake_gateway(monkeypatch, serving="Qwen4", profile=None):
     calls = []
 
     def request(path, timeout, *, payload=None, role="studio", url=None, method=None):
@@ -10,7 +10,7 @@ def fake_gateway(monkeypatch, serving="Qwen4"):
         if path == "/api/status":
             servers = [{"lane_keys": ["r9700"], "alive": True, "model": serving, "context_window": 32768,
                         "inflight": 0}] if serving else []
-            return {"servers": servers}
+            return {"servers": servers, "profile": profile}
         if path == "/api/leases":
             return {"id": "lease-1", "token": "secret"}
         return {}
@@ -50,6 +50,15 @@ def test_outside_a_job_the_lane_is_returned_after_each_use(monkeypatch):
         pass
     # Nothing was loaded there, so nothing is unloaded or reloaded.
     assert steps(calls) == [("POST", "/api/leases"), ("DELETE", "/api/leases/lease-1")] * 2
+
+
+def test_reload_uses_the_original_catalog_selector_from_status(monkeypatch):
+    source = "lmstudio:example/Qwen4.gguf"
+    calls = fake_gateway(monkeypatch, profile={"model": {"lane": "r9700", "model": source}})
+    with handover.keep(), handover.borrowed("r9700"):
+        pass
+    assert ("GET", "/api/bootstrap") not in steps(calls)
+    assert next(payload["model"]["model"] for _, path, payload in calls if path == "/api/deploy") == source
 
 
 def test_a_failed_job_still_gives_the_lane_back(monkeypatch):

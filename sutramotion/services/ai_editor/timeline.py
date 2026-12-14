@@ -5,7 +5,14 @@ from fractions import Fraction
 from itertools import pairwise
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_serializer,
+    model_validator,
+)
 
 MAX_TIME_MS = 4 * 60 * 60 * 1000
 ID = Annotated[str, StringConstraints(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
@@ -133,6 +140,14 @@ class Timeline(Strict):
         Track(id="captions", name="Captions", kind="caption"),
     ], max_length=16)
     markers: list[Marker] = Field(default_factory=list, max_length=200)
+    composition: dict | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        document = handler(self)
+        if self.composition is None:
+            document.pop("composition", None)
+        return document
 
     @property
     def duration_ms(self) -> int:
@@ -143,7 +158,7 @@ class Timeline(Strict):
         return [track for track in self.tracks if not track.muted and (track.kind not in solo_kinds or track.solo)]
 
     @model_validator(mode="after")
-    def composition(self):
+    def validate_timeline(self):
         clips = [clip for track in self.tracks for clip in track.clips]
         cues = [cue for track in self.tracks for cue in track.cues]
         identifiers = [item.id for item in [*self.tracks, *self.markers, *clips, *cues]]
@@ -157,14 +172,33 @@ class Timeline(Strict):
         if any(left.end_ms > right.start_ms for left, right in pairwise(active)):
             raise ValueError("Active caption tracks cannot show overlapping cues")
         self.markers.sort(key=lambda marker: (marker.time_ms, marker.id))
+        if self.composition is not None:
+            from sutramotion.services.ai_editor.hyperframes.composition import Extension
+
+            extension = Extension.model_validate(self.composition)
+            extension.validate_revision(self)
+            self.composition = extension.model_dump(mode="json")
         return self
 
     def check_assets(self, assets: dict[str, dict]) -> None:
+        if self.composition:
+            for layer in self.composition["overlays"]:
+                for item in layer.get("children", [layer]):
+                    if item["kind"] == "image" and assets.get(item["asset_id"], {}).get("kind") != "image":
+                        raise ValueError("Composition images must be imported into this project")
+        motion = (self.composition or {}).get("motion") or {}
+        gains = {track["target"] for track in motion.get("tracks", []) if track["property"] == "gain"}
+        gains.update(item["target"] for item in motion.get("ducks", []))
         for track in self.tracks:
             for clip in track.clips:
                 asset = assets.get(clip.asset_id)
                 if asset is None:
                     raise ValueError(f"Unknown asset on clip {clip.id}")
+                if clip.id in gains and not asset["has_audio"]:
+                    raise ValueError("Gain and ducking require a source with audio")
+                intermediate = motion.get("intermediates", {}).get(clip.id)
+                if intermediate and (asset["kind"] != "video" or asset["sha256"] != intermediate["sha256"]):
+                    raise ValueError("Intermediate metadata must match the hash of the imported video")
                 kind = asset["kind"]
                 if track.kind == "video" and kind not in {"video", "image"}:
                     raise ValueError("Video tracks require video or image assets")

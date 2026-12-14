@@ -300,6 +300,20 @@ def apply(timeline: Timeline, assets: dict[str, dict], edits: list[Edit]) -> Tim
                 if isinstance(edit, (Trim, Speed)):
                     updated = _fit_fades(updated)
                 track.clips[track.clips.index(clip)] = updated
+    if document.composition is not None:
+        picture_ids = {item.id for track in document.tracks if track.kind in {"video", "caption"}
+                       for item in [*track.clips, *track.cues]}
+        transforms = document.composition["transforms"]
+        document.composition["transforms"] = {key: value for key, value in transforms.items() if key in picture_ids}
+        retained = picture_ids | {item["id"] for overlay in document.composition["overlays"]
+                                 for item in [overlay, *overlay.get("children", [])]}
+        if "objects" in document.composition:
+            document.composition["objects"] = {key: value for key, value in document.composition["objects"].items()
+                                               if key in retained}
+        if document.composition.get("motion"):
+            from sutramotion.services.ai_editor.motion import prune_deleted
+
+            prune_deleted(document.composition["motion"], retained | {item.id for track in document.tracks for item in track.clips})
     result = Timeline.model_validate(document.model_dump())
     result.check_assets(assets)
     return result

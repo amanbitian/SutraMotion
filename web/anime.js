@@ -1,3 +1,6 @@
+import {cinematicStudio} from './cinematic.js';
+import {galleryThumbnail, skillGallery} from './gallery.js';
+
 const route = '/api/story-studio';
 const beats = ['hook', 'conflict', 'reaction', 'explanation', 'resolution', 'takeaway'];
 const defaultBeats = ['hook', 'conflict', 'explanation', 'resolution', 'takeaway'];
@@ -159,6 +162,7 @@ export function animeStudio({app, api, esc, isActive, notify, renderApp}) {
         return `${counts.length ? `<p class="anime-metrics">${counts.map(([status, count]) => `<span><b>${count}</b> ${esc(status)}</span>`).join('')}</p>` : ''}
             <div class="anime-list">${catalog.episodes.map(item => `<button class="anime-episode-item ${item.id === episodeId ? 'selected' : ''}"
                 type="button" data-anime="open" data-id="${esc(item.id)}" aria-pressed="${item.id === episodeId}">
+                ${galleryThumbnail(item.state === 'completed' ? route + '/episodes/' + encodeURIComponent(item.id) + '/files/cover' : '', '—')}
                 <span><strong>${esc(item.title)}</strong><small>${esc(item.channel.name)} · v${item.channel.version}</small></span>${chip(item.state)}
             </button>`).join('') || '<p class="subtle">Queued episodes appear here.</p>'}</div>`;
     }
@@ -232,6 +236,7 @@ export function animeStudio({app, api, esc, isActive, notify, renderApp}) {
             <nav class="anime-tabs" aria-label="Story Studio">${tabs.map(([id, label]) =>
                 action(id, label, `aria-pressed="${panel === id}"`)).join('')}</nav>
             ${loadError ? `<p role="alert" class="anime-error">${esc(loadError)} ${action('reload', 'Retry loading')}</p>` : ''}
+            ${panel === 'cinematic' ? '' : skillGallery('Anime Creation', 'Story Studio')}
             ${panel === 'cinematic' ? cinema.view(producer) : !catalog ? '<p class="subtle">Loading Story Studio…</p>' :
             panel === 'channels' ? channels(producer) : panel === 'cast' ? characters(producer) :
             panel === 'schedules' ? schedules(producer) :
@@ -434,5 +439,4 @@ export function animeStudio({app, api, esc, isActive, notify, renderApp}) {
 
     return {view, load};
 }
-import {cinematicStudio} from './cinematic.js';
 

@@ -4,9 +4,18 @@ import * as T from '/three.module.js';
 
 const plan = window.sceneData;
 const {width, height, accent, background, surface, ink} = plan;
+const look = plan.look;
 const portrait = height > width;
 const unit = portrait ? width / 1080 : width / 1920;
-const FONT = '"Segoe UI", "Noto Sans", "DejaVu Sans", sans-serif';
+const fonts = {
+    sans: '"Arial", "Liberation Sans", sans-serif',
+    hand: '"Segoe Print", "Comic Sans MS", cursive',
+    mono: '"Consolas", "DejaVu Sans Mono", monospace',
+    round: '"Trebuchet MS", "Noto Sans", sans-serif',
+    serif: '"Georgia", "Liberation Serif", serif',
+};
+const FONT = fonts[look?.typography.family] || '"Segoe UI", "Noto Sans", "DejaVu Sans", sans-serif';
+const titleWeight = look?.typography.titleWeight ?? 700;
 
 const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const ease = value => 1 - (1 - clamp(value)) ** 3;
@@ -36,11 +45,11 @@ const right = width - Math.max(plan.safe.right, 64 * unit);
 const top = Math.max(plan.safe.top, 54 * unit);
 const bottom = plan.content_band ? plan.content_band[1] : height - Math.max(plan.safe.bottom, 46 * unit);
 
-let titleSize = (portrait ? 68 : 62) * unit;
-let titleLines = wrap(plan.title, titleSize, right - left, 700);
+let titleSize = (portrait ? 68 : 62) * unit * (look ? 1.18 : 1);
+let titleLines = wrap(plan.title, titleSize, right - left, titleWeight);
 while (titleLines.length > 2 && titleSize > 34 * unit) {
     titleSize -= 4 * unit;
-    titleLines = wrap(plan.title, titleSize, right - left, 700);
+    titleLines = wrap(plan.title, titleSize, right - left, titleWeight);
 }
 const titleBottom = top + 30 * unit + titleLines.slice(0, 2).length * titleSize * 1.18;
 const formulas = (plan.diagram?.details || []).slice(0, 3);
@@ -68,14 +77,14 @@ window.rendererName = String(gpu.getContext().getParameter(info ? info.UNMASKED_
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(30, area.width / area.height, .1, 400);
 scene.add(new T.HemisphereLight(0xffffff, new T.Color(background), isLight ? 2.2 : 1.7));
-const sun = new T.DirectionalLight(0xffffff, 2.2);
+const sun = new T.DirectionalLight(0xffffff, look?.lighting.key ?? 2.2);
 sun.position.set(-7, 14, 9);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, {left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 50});
 sun.shadow.radius = 5;
 scene.add(sun);
-const rim = new T.DirectionalLight(new T.Color(accent), 1.3);
+const rim = new T.DirectionalLight(new T.Color(accent), look?.lighting.rim ?? 1.3);
 rim.position.set(9, 3, -6);
 scene.add(rim);
 const stage = new T.Group();
@@ -83,7 +92,9 @@ scene.add(stage);
 
 const hues = [accent, '#8f7ee7', '#f0a64b', '#4fc79a', '#e66b8a', '#5aa9e6'];
 const calm = new T.Color(surface).lerp(new T.Color(ink), isLight ? .2 : .14);
-const solid = (color, extra = {}) => new T.MeshStandardMaterial({color, metalness: .22, roughness: .42, ...extra});
+const solid = (color, extra = {}) => new T.MeshStandardMaterial({
+    color, metalness: look?.materials.metalness ?? .22, roughness: look?.materials.roughness ?? .42, ...extra,
+});
 const lineMaterial = new T.MeshBasicMaterial({color: new T.Color(ink), transparent: true, opacity: .28});
 
 function add(geometry, material, position = [0, 0, 0], parent = stage) {
@@ -96,6 +107,10 @@ function add(geometry, material, position = [0, 0, 0], parent = stage) {
 }
 
 function slab(w, h, d, radius = .18) {
+    if (look) {
+        d *= look.geometry.depth;
+        radius = Math.min(w / 2, h / 2, look.geometry.corner);
+    }
     const x = w / 2 - radius, y = h / 2 - radius;
     const shape = new T.Shape();
     shape.absarc(x, y, radius, 0, Math.PI / 2);
@@ -132,7 +147,7 @@ const pop = index => 1 + .13 * Math.max(0, 1 - Math.abs(now - markOf(index) - 4)
 function highlight(object, material, index, color) {
     material.emissive = new T.Color(color);
     actors.push((time, progress, active) => {
-        const entered = ease((time - .15 - index * .22) / .7);
+        const entered = ease((time - .15 - index * .22) / (look?.animation.reveal ?? .7));
         object.scale.setScalar((.35 + .65 * entered) * pop(index));
         const lit = index === active;
         material.color.set(reached(index) ? color : calm);
@@ -414,6 +429,36 @@ function orbit(items) {
     return {floor: false};
 }
 
+function turntable(product) {
+    const model = new T.Group();
+    stage.add(model);
+    const body = solid(product.color, {metalness: .32, roughness: .26});
+    const detail = solid(accent, {metalness: .18, roughness: .35});
+    if (product.shape === 'bottle') {
+        add(new T.CylinderGeometry(.78, 1, 2.7, 40), body, [0, 0, 0], model);
+        add(new T.CylinderGeometry(.42, .72, .6, 40), body, [0, 1.65, 0], model);
+        add(new T.CylinderGeometry(.42, .42, .42, 40), detail, [0, 2.1, 0], model);
+        add(new T.CylinderGeometry(.94, .96, .6, 40), detail, [0, -.75, 0], model);
+    } else {
+        add(slab(2.7, 3.7, product.shape === 'device' ? .36 : 1.25, .28), body, [0, 0, 0], model);
+        for (let index = 0; index < 3; index++) {
+            add(new T.SphereGeometry(.19, 24, 12), detail, [-.83 + index * .43, 1.15, .22], model);
+        }
+        add(slab(1.2, .13, .05, .05), detail, [0, -.77, .24], model);
+    }
+    const positions = model.children.map(part => part.position.clone());
+    const separation = product.explode || 0;
+    extents.push(new T.Vector3(-2, -2.3 - separation, -2), new T.Vector3(2, 2.6 + separation, 2));
+    actors.push((_, progress) => {
+        model.rotation.y = .45 + progress * Math.PI * 2 * product.turns;
+        for (const [index, part] of model.children.entries()) {
+            const spread = (2 * index / Math.max(1, positions.length - 1) - 1) * separation;
+            part.position.y = positions[index].y + spread * ease(progress);
+        }
+    });
+    return {floor: true, elevation: .21, azimuth: .15};
+}
+
 const diagram = plan.diagram;
 const items = (diagram?.labels?.length ? diagram.labels : plan.cards?.length ? plan.cards : [plan.title]).slice(0, 6);
 marks = plan.marks?.length === items.length ? plan.marks
@@ -423,7 +468,8 @@ const kind = diagram?.kind
     || (/tokens/.test(motif) ? 'tokens' : /attention/.test(motif) ? 'matrix' : /growth/.test(motif) ? 'stack'
         : plan.layout === 'compare' ? 'groups' : plan.layout === 'sequence' || /path|route/.test(motif) ? 'flow' : 'orbit');
 let view;
-if (kind === 'flow') view = flow(items, false);
+if (plan.product) view = turntable(plan.product);
+else if (kind === 'flow') view = flow(items, false);
 else if (kind === 'tokens') view = flow(items, true);
 else if (kind === 'fork') view = fork(items[0], items.slice(1));
 else if (kind === 'routes') view = fork(items[1], items.slice(2), items[0]);
@@ -526,13 +572,49 @@ function pill(item, active, time, placed) {
     ctx.restore();
 }
 
+function drawPattern(pattern) {
+    const step = 86 * unit;
+    ctx.save();
+    ctx.strokeStyle = rgba(ink, .12);
+    ctx.fillStyle = rgba(ink, .12);
+    ctx.lineWidth = Math.max(.5, unit);
+    ctx.beginPath();
+    if (pattern === "grid" || pattern === "rules") {
+        for (let x = left; x < width; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, height); }
+        for (let y = top; y < height; y += step) { ctx.moveTo(0, y); ctx.lineTo(width, y); }
+        ctx.stroke();
+    } else if (pattern === "grain") {
+        for (let n = 0; n < 1400; n++) ctx.fillRect(noise(n * 2) * width, noise(n * 2 + 1) * height, 3 * unit, 2 * unit);
+    } else if (pattern === "halo") {
+        for (const [x, y, r] of [[.12, .7, .23], [.93, .18, .2]]) {
+            ctx.beginPath();
+            ctx.arc(width * x, height * y, height * r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    } else {
+        for (let y = 0; y < height / step; y++) {
+            for (let x = 0; x < width / step; x++) {
+                if (pattern === "dots") ctx.fillRect(x * step, y * step, 4 * unit, 4 * unit);
+                else if (pattern === "blocks" && y === Math.floor(height / step)) {
+                    ctx.strokeRect(x * step, y * step, step, step);
+                } else if (pattern === "checks" && (x + y) % 2 === 0) {
+                    ctx.fillRect(x * step, y * step, step, step);
+                }
+            }
+        }
+    }
+    ctx.restore();
+}
+
 function draw(frame, type) {
-    const time = frame / 30;
+    const cadence = look?.animation.cadence;
+    const time = cadence ? Math.floor(frame / 30 * cadence) / cadence : frame / 30;
     const progress = frame / Math.max(1, plan.frames - 1);
     now = frame;
     const active = spokenNow();
-    const sway = azimuth + (kind === 'matrix' || kind === 'grid' ? .045 : .09) * Math.sin(time * .33);
-    const push = distance * (1.045 - .045 * ease(progress));
+    const sway = azimuth + (look?.camera.sway ?? (kind === 'matrix' || kind === 'grid' ? .045 : .09)) * Math.sin(time * .33);
+    const push = look ? distance * (1 + look.camera.push * (1 - ease(progress)))
+        : distance * (1.045 - .045 * ease(progress));
     camera.position.set(Math.sin(sway) * Math.cos(elevation), Math.sin(elevation), Math.cos(sway) * Math.cos(elevation))
         .multiplyScalar(push).add(middle);
     camera.lookAt(middle);
@@ -544,9 +626,11 @@ function draw(frame, type) {
 
     const wash = ctx.createLinearGradient(0, 0, width * .35, height);
     wash.addColorStop(0, background);
-    wash.addColorStop(1, '#' + new T.Color(background).lerp(new T.Color(accent), isLight ? .1 : .16).getHexString());
+    wash.addColorStop(1, '#' + new T.Color(background).lerp(new T.Color(accent),
+        look?.background.wash ?? (isLight ? .1 : .16)).getHexString());
     ctx.fillStyle = wash;
     ctx.fillRect(0, 0, width, height);
+    if (look) drawPattern(look.background.pattern);
     if (photo) {
         const zoom = Math.max(width / photo.width, height / photo.height) * (1 + progress * .035);
         ctx.globalAlpha = .22;
@@ -568,7 +652,7 @@ function draw(frame, type) {
     ctx.fillStyle = accent;
     ctx.fillRect(left, top, 84 * unit * ease(time / .8), 6 * unit);
     ctx.fillStyle = ink;
-    ctx.font = `700 ${titleSize}px ${FONT}`;
+    ctx.font = `${titleWeight} ${titleSize}px ${FONT}`;
     titleLines.slice(0, 2).forEach((line, i) => ctx.fillText(line, left, top + 28 * unit + titleSize * (.82 + i * 1.18) + rise, right - left));
 
     formulas.forEach((text, i) => {

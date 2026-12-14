@@ -8,7 +8,8 @@ from pathlib import Path
 
 EDITOR_JOB_KINDS = frozenset({"editor_ingest", "editor_preview", "editor_render", "editor_analyze",
                               "editor_plan", "editor_transcribe", "editor_interchange", "editor_beats",
-                              "editor_review", "editor_stabilize"})
+                              "editor_review", "editor_stabilize", "editor_proxy", "editor_object_plan",
+                              "editor_skill_run", "editor_skill_builder"})
 
 
 class JobQueue:

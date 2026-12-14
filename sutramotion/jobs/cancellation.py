@@ -31,7 +31,7 @@ def checkpoint() -> None:
         raise JobCancelled("job cancelled")
 
 
-def run_process(args: list[str], *, cwd=None, env=None, timeout: float | None = None, on_start=None,
+def run_process(args: list[str], *, cwd=None, env=None, timeout: float | None = None, on_start=None, on_poll=None,
                 pass_fds: tuple[int, ...] = ()):
     checkpoint()
     deadline = monotonic() + timeout if timeout is not None else None
@@ -49,6 +49,8 @@ def run_process(args: list[str], *, cwd=None, env=None, timeout: float | None = 
                 on_start(process.pid)
             while True:
                 checkpoint()
+                if on_poll:
+                    on_poll()
                 time_left = deadline - monotonic() if deadline is not None else float("inf")
                 if time_left <= 0:
                     raise subprocess.TimeoutExpired(args, timeout)

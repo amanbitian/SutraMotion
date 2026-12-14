@@ -6,6 +6,8 @@ The DJI follow-up adapts the FFmpeg Skill stabilization and basic SDR grading wo
 
 The 12 December 2026 audit covers the ten primary upstreams, their documented entry points, and related dependencies. [Feature matrix](upstream-feature-matrix.json) holds each capability ID, source, license, SutraMotion entry point, test IDs and current limitations. [Dependency and license manifest](dependency-license-manifest.json) tracks separately licensed executables, model weights and components. These are source-audit records. Upstream execution, user authorization for media import, and optional backend verification each require their own evidence.
 
+The [Phase 5 audit](executable-skills.md#dependencies-and-licenses) records the pinned Final Phase Lite reference and the four earlier sources reused as design references for the executable skill registry.
+
 ## Reviewed source references
 
 | ID | Project | Inspected source | Observed release | License |
@@ -24,6 +26,8 @@ The 12 December 2026 audit covers the ten primary upstreams, their documented en
 The commit and release columns record independent observations. FFmpeg Skill's pinned `package.json` identifies the same 4.40.16 release. The other columns do not assert that a branch snapshot is the release tag. Source reads used GitHub, raw files and published documentation because the local shell could not resolve GitHub for `git ls-remote`. Some GitHub branch and patch endpoints were cached at different revisions. The matrix records observed source refs with the relevant contract files, and records mutable pack README links where a full nested hash was unavailable. No upstream runtime, skill installer or model download ran during this audit.
 
 ## R1 · HyperFrames
+
+This row retains the original CLI audit. The [Phase 1 backend](hyperframes.md) uses the pinned v0.10.40 producer API for SutraMotion render jobs.
 
 HyperFrames renders a seekable HTML composition through a browser and offers a separate hosted authoring flow. The upstream CLI has `init`, `lint`, `preview`, `inspect`, `snapshot`, and `render`. Source examples show `init PROJECT --non-interactive --skip-skills`, `render --output FILE --fps 60 --quality high`, and `--format mov` or `webm` for transparent output. The snapshot source accepts fractional timestamps with `--at` and `--no-end` to capture only those times. These flags and the nine published skill IDs come from source inspection. Local scaffold and layout diagnostics, media-layer and snapshot integration, and the intermediate adapter remain pending. The existing Three.js and motion renderers provide related local workflows. Hosted account, upload and sharing commands fall outside the offline editor workflow. [CLI source](https://github.com/heygen-com/hyperframes/tree/main/packages/cli/src/commands) · [Render command](https://github.com/heygen-com/hyperframes/blob/main/packages/cli/src/commands/render.ts) · [Snapshot command](https://github.com/heygen-com/hyperframes/blob/main/packages/cli/src/commands/snapshot.ts) · [Local quickstart](https://hyperframes.heygen.com/quickstart)
 

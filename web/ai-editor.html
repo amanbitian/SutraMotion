@@ -7,6 +7,7 @@
   <title>AI Video Editor · SutraMotion</title>
   <link rel="stylesheet" href="/web/styles.css">
   <link rel="stylesheet" href="/web/ai-editor.css">
+  <link rel="stylesheet" href="/web/gallery.css">
   <script type="module" src="/web/ai-editor.js"></script>
 </head>
 <body class="edit-shell">
@@ -27,6 +28,11 @@
   </header>
 
   <main class="edit-workspace" id="edit-workspace">
+    <div id="edit-workflow-gallery"></div>
+    <details id="editing-skills-workbench" class="edit-panel skill-workbench" hidden>
+      <summary>Executable editing skills</summary>
+      <div id="editing-skills-panel"></div>
+    </details>
     <div class="edit-projectbar">
       <label class="edit-project-picker">Project <select id="project-select" class="field" disabled></select></label>
       <div class="edit-project-actions">
@@ -60,6 +66,8 @@
           <button type="button" data-view="source" aria-pressed="true" disabled>Source</button>
           <button type="button" data-view="render" aria-pressed="false" disabled>Rendered</button>
           <button type="button" data-view="compare" aria-pressed="false" disabled>Compare</button>
+          <button type="button" data-view="live" aria-pressed="false" disabled>Live composition</button>
+          <button type="button" data-view="live-compare" aria-pressed="false" disabled>Live vs. rendered</button>
         </div>
       </header>
       <div class="edit-monitor" id="edit-monitor">
@@ -70,8 +78,30 @@
         </div>
         <div class="edit-monitor-deck" id="monitor-deck" hidden>
           <figure id="source-view" hidden><figcaption>Source</figcaption><video id="source-video" controls playsinline preload="metadata" hidden></video><audio id="source-audio" controls preload="metadata" hidden></audio><img id="source-image" alt="Selected source" hidden></figure>
+          <figure id="live-view" hidden><figcaption>Live composition</figcaption><div id="live-viewport" tabindex="0" aria-label="Live preview. Space plays, Left and Right step frames."><div id="live-canvas"></div><div id="live-safe" hidden aria-hidden="true"></div><div id="object-overlay" hidden><canvas aria-hidden="true"></canvas><div id="object-outlines"></div></div></div></figure>
           <figure id="render-view" hidden><figcaption>Rendered</figcaption><video id="render-video" controls playsinline preload="metadata"></video></figure>
         </div>
+      </div>
+      <div id="live-controls" hidden>
+        <div class="edit-actions-row">
+          <button type="button" class="btn edit-button" id="live-play">Play</button>
+          <button type="button" class="btn edit-button" id="live-back" aria-label="Previous frame">←</button>
+          <button type="button" class="btn edit-button" id="live-forward" aria-label="Next frame">→</button>
+          <label>Speed <select id="live-rate" class="field"><option value="-1">Reverse (silent)</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+          <label>Play <select id="live-scope" class="field"><option value="timeline">Timeline</option><option value="scene">Selected scene</option><option value="range">Selected range</option></select></label>
+          <label><input type="checkbox" id="live-loop"> Loop</label>
+          <button type="button" class="btn edit-button" id="live-fullscreen">Fullscreen</button>
+        </div>
+        <div class="edit-actions-row">
+          <label>Quality <select id="live-quality" class="field"><option value="auto">Auto</option><option value="draft">Draft</option><option value="full">Full</option></select></label>
+          <label>Resolution <select id="live-size" class="field"><option value="360">360 max edge</option><option value="540" selected>540 max edge</option><option value="720">720 max edge</option><option value="1080">1080 max edge</option><option value="1920">1920 max edge</option></select></label>
+          <label><input type="checkbox" id="live-guides"> Safe areas</label>
+          <button type="button" id="mark-live-region" class="btn edit-button" aria-pressed="false" hidden>Circle region</button>
+          <span id="live-range" hidden><label>In (s) <input id="live-in" type="number" min="0" step=".001" value="0"></label> <label>Out (s) <input id="live-out" type="number" min="0" step=".001" value="0"></label></span>
+        </div>
+        <span id="live-status" role="status" class="edit-muted"></span>
+        <span id="live-readout" class="edit-muted"></span>
+        <button type="button" class="btn edit-button" id="live-reload" hidden>Reload saved revision</button>
       </div>
       <footer class="edit-viewer-footer">
         <div class="edit-viewer-readout"><time id="playhead-time">00:00.000</time><span id="preview-context">Timeline playhead</span></div>
@@ -84,9 +114,46 @@
       <div class="edit-inspector-tabs edit-segments" id="inspector-tabs" aria-label="Inspector view">
         <button type="button" data-inspector="clip" aria-pressed="true">Clip</button>
         <button type="button" data-inspector="settings" aria-pressed="false">Settings</button>
+        <button type="button" data-inspector="composition" aria-pressed="false">Composition</button>
+        <button type="button" data-inspector="objects" aria-pressed="false" hidden>Objects</button>
+        <button type="button" data-inspector="motion" aria-pressed="false" hidden>Motion</button>
         <button type="button" data-inspector="workflow" aria-pressed="false">Workflow</button>
       </div>
       <div class="edit-inspector-content" id="inspector-content"></div>
+      <div class="edit-inspector-content" id="object-inspector" hidden>
+        <div id="object-editor" hidden>
+          <div id="object-selection" role="group" aria-label="Composition layers"></div>
+          <p id="object-info" class="edit-muted"></p>
+          <div id="object-review" class="edit-edit-form" hidden>
+            <strong id="object-summary"></strong><ul id="object-changes"></ul>
+            <div class="edit-actions-row">
+              <button id="object-before" class="btn edit-button" type="button" aria-pressed="false">Show before</button>
+              <button id="object-apply" class="btn edit-button" type="button">Apply object edits</button>
+              <button id="object-reject" class="btn edit-button" type="button">Reject object edits</button>
+            </div>
+          </div>
+          <form id="object-property" class="edit-edit-form">
+            <label>Operation <select name="operation" class="field"></select></label>
+            <div id="object-value"></div>
+            <button type="submit" class="btn edit-button">Preview property edit</button>
+          </form>
+          <form id="object-instruction" class="edit-edit-form">
+            <label>Edit scope <select name="scope" class="field"><option value="selection">Selected objects</option><option value="range">Selected time range</option><option value="project">Project</option></select></label>
+            <div id="object-range" hidden><label>In (s) <input type="number" class="field" name="start" value="0" min="0" step=".001"></label><label>Out (s) <input type="number" class="field" name="end" value="1" min="0" step=".001"></label></div>
+            <label>Frame correction <textarea name="instruction" class="field" required maxlength="1200" rows="2"></textarea></label>
+            <label>Editing profile <select name="depth" class="field"><option value="fast">Fast correction</option><option value="professional">Creative</option><option value="studio">Detailed</option><option value="rules">Local rules</option></select></label>
+            <label>Operation limit <input name="budget" class="field" type="number" min="1" max="16" value="8" required></label>
+            <label id="object-image-label" hidden>Optional frame image <input name="screenshot" class="field" type="file" accept="image/png,image/jpeg,image/webp"></label>
+            <details class="edit-module"><summary>Approved motion component inputs</summary>
+              <label>Approved components (JSON array) <textarea name="approved-components" class="field" rows="3"></textarea></label>
+            </details>
+            <label class="edit-check"><input type="checkbox" name="automatic"> Apply validated operations automatically in this scope</label>
+            <button type="submit" class="btn edit-button">Propose object edit</button>
+          </form>
+        </div>
+        <p id="object-status" class="edit-muted" role="status">Open Live composition to edit layers.</p>
+      </div>
+      <div id="motion-inspector" class="edit-inspector-content" hidden></div>
     </section>
 
     <section class="edit-panel edit-timeline" aria-labelledby="timeline-heading">
@@ -106,6 +173,8 @@
         </div>
       </header>
       <div id="timeline-scroll" class="edit-timeline-scroll" role="group" aria-label="Timeline tracks"></div>
+      <div id="motion-lane-label" class="edit-timeline-label edit-ruler-label" hidden>MOTION</div>
+      <div id="motion-lane" role="group" aria-label="Keyframes and motion cues" hidden></div>
       <footer class="edit-timeline-footer">
         <label for="scrubber">Playhead</label>
         <input type="range" id="scrubber" min="0" max="1" step="1" value="0" aria-label="Timeline playhead" disabled>

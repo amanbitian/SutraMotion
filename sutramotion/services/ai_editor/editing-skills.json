@@ -1,0 +1,1338 @@
+[
+  {
+    "schema_version": 1,
+    "ref": {
+      "id": "minimal-editorial",
+      "version": "1.0.0"
+    },
+    "name": "Minimal Editorial",
+    "description": "Direct talking-head cuts, clear titles and restrained lower thirds.",
+    "category": "presenter",
+    "workflows": [
+      "presenter"
+    ],
+    "thumbnail": "/web/assets/gallery/v1/editing-skills/minimal-editorial.webp",
+    "motion_preview": "/web/assets/gallery/v1/editing-skills/minimal-editorial.mp4",
+    "preview_label": "Verified HyperFrames example · original synthetic inputs",
+    "status": "implemented",
+    "complexity": "low",
+    "renderers": [
+      "hyperframes"
+    ],
+    "native_adapters": [],
+    "required_tools": [
+      "asset-inspection",
+      "timeline-edits",
+      "motion-components"
+    ],
+    "optional_tools": [
+      "frame-review",
+      "transcript-review"
+    ],
+    "dependencies": [
+      "ffmpeg",
+      "ffprobe",
+      "hyperframes"
+    ],
+    "optional_dependencies": [
+      "visual-reviewer",
+      "speech-model"
+    ],
+    "media_types": [
+      "video",
+      "image",
+      "audio",
+      "script"
+    ],
+    "model_capabilities": [
+      "structured-json",
+      "vision-json"
+    ],
+    "instructions": [
+      "Keep a readable face area and use one point per shot.",
+      "Cuts on topic changes. Hold establishing shots long enough to read."
+    ],
+    "tokens": {
+      "background": "#121921",
+      "accent": "#e1bb75",
+      "foreground": "#fff3e6",
+      "typography": "sans",
+      "caption_position": "lower",
+      "motion": "rise",
+      "contrast": 1,
+      "saturation": 1,
+      "min_shot_ms": 850,
+      "max_shot_ms": 4700,
+      "music_gain": 0.15
+    },
+    "templates": [
+      "lower-third",
+      "text-callout"
+    ],
+    "transition_rules": "Clean cuts. Keep authored gestures on the picture or typography layer.",
+    "typography_rules": "Use a sans family with high-contrast title text.",
+    "caption_rules": "Prefer approved captions and reserve safe screen space. Script-only cue placement is estimated.",
+    "audio_rules": "Retain usable source speech. Mix only explicit music and keep its level below source speech.",
+    "pacing_rules": "Cuts on topic changes. Hold establishing shots long enough to read.",
+    "rubric": [
+      "Coherent shot order",
+      "Readable composition and captions",
+      "Motion that illustrates the content",
+      "Respect the approved text and data"
+    ],
+    "limitations": [
+      "Face placement is a manual review item. Automatic face tracking is unavailable."
+    ],
+    "provenance": [
+      {
+        "repository": "sutramotion",
+        "license": "project-owned",
+        "usage": "Original editable recipe and local assets"
+      },
+      {
+        "repository": "final-phase-lite",
+        "commit": "bf3114a2faa60d981ac5c00632e463a721e4b3de",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      },
+      {
+        "repository": "ghost-editor",
+        "commit": "d71bdb62d8e8280f05d6271bb72610ca83d38d8a",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      }
+    ],
+    "example_projects": [
+      "talking-head"
+    ],
+    "regression_tests": [
+      "tests/test_editing_skills.py::test_bundled_skill_projects",
+      "tests/test_editing_skills.py::test_verified_skill_export"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "ref": {
+      "id": "cinematic-dark",
+      "version": "1.0.0"
+    },
+    "name": "Cinematic Dark",
+    "description": "A dark palette, a gentle composition-camera push and restrained type.",
+    "category": "cinematic",
+    "workflows": [
+      "cinematic"
+    ],
+    "thumbnail": "/web/assets/gallery/v1/editing-skills/cinematic-dark.webp",
+    "motion_preview": "/web/assets/gallery/v1/editing-skills/cinematic-dark.mp4",
+    "preview_label": "Verified HyperFrames example · original synthetic inputs",
+    "status": "implemented",
+    "complexity": "medium",
+    "renderers": [
+      "hyperframes"
+    ],
+    "native_adapters": [
+      "cinematic"
+    ],
+    "required_tools": [
+      "asset-inspection",
+      "timeline-edits",
+      "motion-components"
+    ],
+    "optional_tools": [
+      "frame-review",
+      "transcript-review"
+    ],
+    "dependencies": [
+      "ffmpeg",
+      "ffprobe",
+      "hyperframes"
+    ],
+    "optional_dependencies": [
+      "visual-reviewer",
+      "speech-model",
+      "optical-stabilization"
+    ],
+    "media_types": [
+      "video",
+      "image",
+      "audio",
+      "script"
+    ],
+    "model_capabilities": [
+      "structured-json",
+      "vision-json"
+    ],
+    "instructions": [
+      "Let the framing and lighting in the source establish the mood.",
+      "Prefer deliberate cuts over rapid effects."
+    ],
+    "tokens": {
+      "background": "#11101d",
+      "accent": "#dda567",
+      "foreground": "#fff3e6",
+      "typography": "serif",
+      "caption_position": "lower",
+      "motion": "camera-push",
+      "contrast": 1.12,
+      "saturation": 0.87,
+      "min_shot_ms": 850,
+      "max_shot_ms": 5300,
+      "music_gain": 0.2
+    },
+    "templates": [
+      "animated-title",
+      "animated-frame"
+    ],
+    "transition_rules": "Clean cuts. Keep authored gestures on the picture or typography layer.",
+    "typography_rules": "Use a serif family with high-contrast title text.",
+    "caption_rules": "Prefer approved captions and reserve safe screen space. Script-only cue placement is estimated.",
+    "audio_rules": "Retain usable source speech. Mix only explicit music and keep its level below source speech.",
+    "pacing_rules": "Prefer deliberate cuts over rapid effects.",
+    "rubric": [
+      "Coherent shot order",
+      "Readable composition and captions",
+      "Motion that illustrates the content",
+      "Respect the approved text and data"
+    ],
+    "limitations": [
+      "Camera movement is a 2D composition treatment. Source relighting is unavailable."
+    ],
+    "provenance": [
+      {
+        "repository": "sutramotion",
+        "license": "project-owned",
+        "usage": "Original editable recipe and local assets"
+      },
+      {
+        "repository": "final-phase-lite",
+        "commit": "bf3114a2faa60d981ac5c00632e463a721e4b3de",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      }
+    ],
+    "example_projects": [
+      "dark-sequence"
+    ],
+    "regression_tests": [
+      "tests/test_editing_skills.py::test_bundled_skill_projects",
+      "tests/test_editing_skills.py::test_verified_skill_export"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "ref": {
+      "id": "paper-physics",
+      "version": "1.0.0"
+    },
+    "name": "Paper Physics",
+    "description": "Layered educational collage with animated shape and paper-inspired styling.",
+    "category": "education",
+    "workflows": [
+      "education"
+    ],
+    "thumbnail": "/web/assets/gallery/v1/editing-skills/paper-physics.webp",
+    "motion_preview": "/web/assets/gallery/v1/editing-skills/paper-physics.mp4",
+    "preview_label": "Verified HyperFrames example · original synthetic inputs",
+    "status": "partial",
+    "complexity": "medium",
+    "renderers": [
+      "hyperframes"
+    ],
+    "native_adapters": [
+      "programmable-motion"
+    ],
+    "required_tools": [
+      "asset-inspection",
+      "timeline-edits",
+      "motion-components"
+    ],
+    "optional_tools": [
+      "frame-review",
+      "transcript-review"
+    ],
+    "dependencies": [
+      "ffmpeg",
+      "ffprobe",
+      "hyperframes"
+    ],
+    "optional_dependencies": [
+      "visual-reviewer",
+      "speech-model",
+      "programmable-motion"
+    ],
+    "media_types": [
+      "video",
+      "image",
+      "audio",
+      "script"
+    ],
+    "model_capabilities": [
+      "structured-json",
+      "vision-json"
+    ],
+    "instructions": [
+      "Use two visible layers and a small positional offset, then reveal the illustration.",
+      "Use a short spring entry on shapes. Keep narration timing separate."
+    ],
+    "tokens": {
+      "background": "#303028",
+      "accent": "#ebc696",
+      "foreground": "#fff3e6",
+      "typography": "serif",
+      "caption_position": "lower",
+      "motion": "pop",
+      "contrast": 1,
+      "saturation": 1,
+      "min_shot_ms": 850,
+      "max_shot_ms": 4700,
+      "music_gain": 0.2
+    },
+    "templates": [
+      "shape",
+      "science",
+      "text-callout"
+    ],
+    "transition_rules": "Clean cuts. Keep authored gestures on the picture or typography layer.",
+    "typography_rules": "Use a serif family with high-contrast title text.",
+    "caption_rules": "Prefer approved captions and reserve safe screen space. Script-only cue placement is estimated.",
+    "audio_rules": "Retain usable source speech. Mix only explicit music and keep its level below source speech.",
+    "pacing_rules": "Use a short spring entry on shapes. Keep narration timing separate.",
+    "rubric": [
+      "Coherent shot order",
+      "Readable composition and captions",
+      "Motion that illustrates the content",
+      "Respect the approved text and data"
+    ],
+    "limitations": [
+      "Uses local collage motion. Native physics playback requires an imported Programmable Motion render."
+    ],
+    "provenance": [
+      {
+        "repository": "sutramotion",
+        "license": "project-owned",
+        "usage": "Original editable recipe and local assets"
+      },
+      {
+        "repository": "final-phase-lite",
+        "commit": "bf3114a2faa60d981ac5c00632e463a721e4b3de",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      },
+      {
+        "repository": "motion-skills",
+        "commit": "e8ba1f4eb2bcca3d1639d7545b9cd2bcfe4a3c6f",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      }
+    ],
+    "example_projects": [
+      "paper-collage"
+    ],
+    "regression_tests": [
+      "tests/test_editing_skills.py::test_bundled_skill_projects",
+      "tests/test_editing_skills.py::test_verified_skill_export"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "ref": {
+      "id": "scientific-explainer",
+      "version": "1.0.0"
+    },
+    "name": "Scientific Explainer",
+    "description": "Progressively revealed explanations with explicitly approved labels and numbers.",
+    "category": "education",
+    "workflows": [
+      "education"
+    ],
+    "thumbnail": "/web/assets/gallery/v1/editing-skills/scientific-explainer.webp",
+    "motion_preview": "/web/assets/gallery/v1/editing-skills/scientific-explainer.mp4",
+    "preview_label": "Verified HyperFrames example · original synthetic inputs",
+    "status": "implemented",
+    "complexity": "medium",
+    "renderers": [
+      "hyperframes"
+    ],
+    "native_adapters": [],
+    "required_tools": [
+      "asset-inspection",
+      "timeline-edits",
+      "motion-components"
+    ],
+    "optional_tools": [
+      "frame-review",
+      "transcript-review"
+    ],
+    "dependencies": [
+      "ffmpeg",
+      "ffprobe",
+      "hyperframes"
+    ],
+    "optional_dependencies": [
+      "visual-reviewer",
+      "speech-model"
+    ],
+    "media_types": [
+      "video",
+      "image",
+      "audio",
+      "script"
+    ],
+    "model_capabilities": [
+      "structured-json",
+      "vision-json"
+    ],
+    "instructions": [
+      "Introduce the mechanism before naming the next step.",
+      "Keep labels on screen long enough to read. Use supplied facts."
+    ],
+    "tokens": {
+      "background": "#10243a",
+      "accent": "#77e2ce",
+      "foreground": "#fff3e6",
+      "typography": "sans",
+      "caption_position": "lower",
+      "motion": "draw",
+      "contrast": 1,
+      "saturation": 1,
+      "min_shot_ms": 850,
+      "max_shot_ms": 4700,
+      "music_gain": 0.2
+    },
+    "templates": [
+      "science",
+      "math",
+      "flowchart",
+      "network"
+    ],
+    "transition_rules": "Clean cuts. Keep authored gestures on the picture or typography layer.",
+    "typography_rules": "Use a sans family with high-contrast title text.",
+    "caption_rules": "Prefer approved captions and reserve safe screen space. Script-only cue placement is estimated.",
+    "audio_rules": "Retain usable source speech. Mix only explicit music and keep its level below source speech.",
+    "pacing_rules": "Keep labels on screen long enough to read. Use supplied facts.",
+    "rubric": [
+      "Coherent shot order",
+      "Readable composition and captions",
+      "Motion that illustrates the content",
+      "Respect the approved text and data"
+    ],
+    "limitations": [
+      "Scientific claims, labels and numeric values require supplied evidence. No factual content is derived from the template."
+    ],
+    "provenance": [
+      {
+        "repository": "sutramotion",
+        "license": "project-owned",
+        "usage": "Original editable recipe and local assets"
+      },
+      {
+        "repository": "final-phase-lite",
+        "commit": "bf3114a2faa60d981ac5c00632e463a721e4b3de",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      },
+      {
+        "repository": "motion-skills",
+        "commit": "e8ba1f4eb2bcca3d1639d7545b9cd2bcfe4a3c6f",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      }
+    ],
+    "example_projects": [
+      "scientific-flow"
+    ],
+    "regression_tests": [
+      "tests/test_editing_skills.py::test_bundled_skill_projects",
+      "tests/test_editing_skills.py::test_verified_skill_export"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "ref": {
+      "id": "financial-story",
+      "version": "1.0.0"
+    },
+    "name": "Financial Story",
+    "description": "Data-driven charts, comparisons and counters using the values supplied for the project.",
+    "category": "finance",
+    "workflows": [
+      "finance"
+    ],
+    "thumbnail": "/web/assets/gallery/v1/editing-skills/financial-story.webp",
+    "motion_preview": "/web/assets/gallery/v1/editing-skills/financial-story.mp4",
+    "preview_label": "Verified HyperFrames example · original synthetic inputs",
+    "status": "implemented",
+    "complexity": "medium",
+    "renderers": [
+      "hyperframes"
+    ],
+    "native_adapters": [],
+    "required_tools": [
+      "asset-inspection",
+      "timeline-edits",
+      "motion-components"
+    ],
+    "optional_tools": [
+      "frame-review",
+      "transcript-review"
+    ],
+    "dependencies": [
+      "ffmpeg",
+      "ffprobe",
+      "hyperframes"
+    ],
+    "optional_dependencies": [
+      "visual-reviewer",
+      "speech-model"
+    ],
+    "media_types": [
+      "video",
+      "image",
+      "audio",
+      "script"
+    ],
+    "model_capabilities": [
+      "structured-json",
+      "vision-json"
+    ],
+    "instructions": [
+      "Introduce the measure before exposing the values.",
+      "Hold the axes and comparison labels after the reveal."
+    ],
+    "tokens": {
+      "background": "#121b2d",
+      "accent": "#5ee5bd",
+      "foreground": "#fff3e6",
+      "typography": "sans",
+      "caption_position": "lower",
+      "motion": "draw",
+      "contrast": 1,
+      "saturation": 1,
+      "min_shot_ms": 850,
+      "max_shot_ms": 4700,
+      "music_gain": 0.2
+    },
+    "templates": [
+      "bars",
+      "line",
+      "scatter",
+      "table",
+      "counter",
+      "comparison"
+    ],
+    "transition_rules": "Clean cuts. Keep authored gestures on the picture or typography layer.",
+    "typography_rules": "Use a sans family with high-contrast title text.",
+    "caption_rules": "Prefer approved captions and reserve safe screen space. Script-only cue placement is estimated.",
+    "audio_rules": "Retain usable source speech. Mix only explicit music and keep its level below source speech.",
+    "pacing_rules": "Hold the axes and comparison labels after the reveal.",
+    "rubric": [
+      "Coherent shot order",
+      "Readable composition and captions",
+      "Motion that illustrates the content",
+      "Respect the approved text and data"
+    ],
+    "limitations": [
+      "Chart values are user supplied. The skill does not infer financial data or generate advice."
+    ],
+    "provenance": [
+      {
+        "repository": "sutramotion",
+        "license": "project-owned",
+        "usage": "Original editable recipe and local assets"
+      },
+      {
+        "repository": "final-phase-lite",
+        "commit": "bf3114a2faa60d981ac5c00632e463a721e4b3de",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      },
+      {
+        "repository": "motion-skills",
+        "commit": "e8ba1f4eb2bcca3d1639d7545b9cd2bcfe4a3c6f",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      }
+    ],
+    "example_projects": [
+      "financial-bars"
+    ],
+    "regression_tests": [
+      "tests/test_editing_skills.py::test_bundled_skill_projects",
+      "tests/test_editing_skills.py::test_verified_skill_export"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "ref": {
+      "id": "software-demo",
+      "version": "1.0.0"
+    },
+    "name": "Software Demo",
+    "description": "Screen footage, product callouts and architecture diagrams.",
+    "category": "software",
+    "workflows": [
+      "software"
+    ],
+    "thumbnail": "/web/assets/gallery/v1/editing-skills/software-demo.webp",
+    "motion_preview": "/web/assets/gallery/v1/editing-skills/software-demo.mp4",
+    "preview_label": "Verified HyperFrames example · original synthetic inputs",
+    "status": "partial",
+    "complexity": "medium",
+    "renderers": [
+      "hyperframes"
+    ],
+    "native_adapters": [],
+    "required_tools": [
+      "asset-inspection",
+      "timeline-edits",
+      "motion-components"
+    ],
+    "optional_tools": [
+      "frame-review",
+      "transcript-review"
+    ],
+    "dependencies": [
+      "ffmpeg",
+      "ffprobe",
+      "hyperframes"
+    ],
+    "optional_dependencies": [
+      "visual-reviewer",
+      "speech-model"
+    ],
+    "media_types": [
+      "video",
+      "image",
+      "audio",
+      "script"
+    ],
+    "model_capabilities": [
+      "structured-json",
+      "vision-json"
+    ],
+    "instructions": [
+      "Keep interface text readable. Use callouts from the supplied script.",
+      "Allow time to inspect the active interface area."
+    ],
+    "tokens": {
+      "background": "#192031",
+      "accent": "#8ab8fc",
+      "foreground": "#fff3e6",
+      "typography": "mono",
+      "caption_position": "upper",
+      "motion": "drift",
+      "contrast": 1,
+      "saturation": 1,
+      "min_shot_ms": 850,
+      "max_shot_ms": 4700,
+      "music_gain": 0.2
+    },
+    "templates": [
+      "architecture",
+      "text-callout",
+      "tokens",
+      "animated-frame"
+    ],
+    "transition_rules": "Clean cuts. Keep authored gestures on the picture or typography layer.",
+    "typography_rules": "Use a mono family with high-contrast title text.",
+    "caption_rules": "Prefer approved captions and reserve safe screen space. Script-only cue placement is estimated.",
+    "audio_rules": "Retain usable source speech. Mix only explicit music and keep its level below source speech.",
+    "pacing_rules": "Allow time to inspect the active interface area.",
+    "rubric": [
+      "Coherent shot order",
+      "Readable composition and captions",
+      "Motion that illustrates the content",
+      "Respect the approved text and data"
+    ],
+    "limitations": [
+      "Cursor tracking is unavailable. Add an approved callout or keyframe manually."
+    ],
+    "provenance": [
+      {
+        "repository": "sutramotion",
+        "license": "project-owned",
+        "usage": "Original editable recipe and local assets"
+      },
+      {
+        "repository": "final-phase-lite",
+        "commit": "bf3114a2faa60d981ac5c00632e463a721e4b3de",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      },
+      {
+        "repository": "claude-shorts",
+        "commit": "a369fad9d84287edbb8fa3ab515f268e770f683b",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      }
+    ],
+    "example_projects": [
+      "software-walkthrough"
+    ],
+    "regression_tests": [
+      "tests/test_editing_skills.py::test_bundled_skill_projects",
+      "tests/test_editing_skills.py::test_verified_skill_export"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "ref": {
+      "id": "podcast",
+      "version": "1.0.0"
+    },
+    "name": "Podcast",
+    "description": "Ordered speaker footage, a title hook, readable captions and bounded audio gain.",
+    "category": "podcast",
+    "workflows": [
+      "podcast"
+    ],
+    "thumbnail": "/web/assets/gallery/v1/editing-skills/podcast.webp",
+    "motion_preview": "/web/assets/gallery/v1/editing-skills/podcast.mp4",
+    "preview_label": "Verified HyperFrames example · original synthetic inputs",
+    "status": "partial",
+    "complexity": "medium",
+    "renderers": [
+      "hyperframes"
+    ],
+    "native_adapters": [],
+    "required_tools": [
+      "asset-inspection",
+      "timeline-edits",
+      "motion-components"
+    ],
+    "optional_tools": [
+      "frame-review",
+      "transcript-review"
+    ],
+    "dependencies": [
+      "ffmpeg",
+      "ffprobe",
+      "hyperframes"
+    ],
+    "optional_dependencies": [
+      "visual-reviewer",
+      "speech-model"
+    ],
+    "media_types": [
+      "video",
+      "image",
+      "audio",
+      "script"
+    ],
+    "model_capabilities": [
+      "structured-json",
+      "vision-json"
+    ],
+    "instructions": [
+      "Start with the approved hook and retain conversational order.",
+      "Prefer readable lower captions and clean speech boundaries."
+    ],
+    "tokens": {
+      "background": "#241a33",
+      "accent": "#cba5ef",
+      "foreground": "#fff3e6",
+      "typography": "sans",
+      "caption_position": "lower",
+      "motion": "rise",
+      "contrast": 1,
+      "saturation": 1,
+      "min_shot_ms": 850,
+      "max_shot_ms": 4700,
+      "music_gain": 0.15
+    },
+    "templates": [
+      "lower-third",
+      "subtitle-highlight"
+    ],
+    "transition_rules": "Clean cuts. Keep authored gestures on the picture or typography layer.",
+    "typography_rules": "Use a sans family with high-contrast title text.",
+    "caption_rules": "Prefer approved captions and reserve safe screen space. Script-only cue placement is estimated.",
+    "audio_rules": "Retain usable source speech. Mix only explicit music and keep its level below source speech.",
+    "pacing_rules": "Prefer readable lower captions and clean speech boundaries.",
+    "rubric": [
+      "Coherent shot order",
+      "Readable composition and captions",
+      "Motion that illustrates the content",
+      "Respect the approved text and data"
+    ],
+    "limitations": [
+      "Camera and speaker synchronization need aligned inputs. Automatic speaker tracking and hook scoring from speech are unavailable."
+    ],
+    "provenance": [
+      {
+        "repository": "sutramotion",
+        "license": "project-owned",
+        "usage": "Original editable recipe and local assets"
+      },
+      {
+        "repository": "final-phase-lite",
+        "commit": "bf3114a2faa60d981ac5c00632e463a721e4b3de",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      },
+      {
+        "repository": "claude-shorts",
+        "commit": "a369fad9d84287edbb8fa3ab515f268e770f683b",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      },
+      {
+        "repository": "ghost-editor",
+        "commit": "d71bdb62d8e8280f05d6271bb72610ca83d38d8a",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      }
+    ],
+    "example_projects": [
+      "podcast-hook"
+    ],
+    "regression_tests": [
+      "tests/test_editing_skills.py::test_bundled_skill_projects",
+      "tests/test_editing_skills.py::test_verified_skill_export"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "ref": {
+      "id": "fpv-cinematic",
+      "version": "1.0.0"
+    },
+    "name": "FPV Cinematic",
+    "description": "Scenic FPV selection with visual continuity, optional onset evidence and subtle color treatment.",
+    "category": "fpv",
+    "workflows": [
+      "fpv"
+    ],
+    "thumbnail": "/web/assets/gallery/v1/editing-skills/fpv-cinematic.webp",
+    "motion_preview": "/web/assets/gallery/v1/editing-skills/fpv-cinematic.mp4",
+    "preview_label": "Verified HyperFrames example · original synthetic inputs",
+    "status": "partial",
+    "complexity": "medium",
+    "renderers": [
+      "hyperframes"
+    ],
+    "native_adapters": [],
+    "required_tools": [
+      "asset-inspection",
+      "timeline-edits",
+      "motion-components"
+    ],
+    "optional_tools": [
+      "frame-review",
+      "transcript-review",
+      "visual-highlights",
+      "audio-onsets"
+    ],
+    "dependencies": [
+      "ffmpeg",
+      "ffprobe",
+      "hyperframes"
+    ],
+    "optional_dependencies": [
+      "visual-reviewer",
+      "speech-model",
+      "optical-stabilization"
+    ],
+    "media_types": [
+      "video",
+      "image",
+      "audio",
+      "script"
+    ],
+    "model_capabilities": [
+      "structured-json",
+      "vision-json"
+    ],
+    "instructions": [
+      "Favor stable scenic footage and consecutive phases on the same flight.",
+      "Avoid short repetitive cuts. Use onsets only from supplied music."
+    ],
+    "tokens": {
+      "background": "#172532",
+      "accent": "#dfb177",
+      "foreground": "#fff3e6",
+      "typography": "serif",
+      "caption_position": "lower",
+      "motion": "drift",
+      "contrast": 1.12,
+      "saturation": 1.09,
+      "min_shot_ms": 850,
+      "max_shot_ms": 5300,
+      "music_gain": 0.2
+    },
+    "templates": [
+      "animated-title",
+      "animated-frame"
+    ],
+    "transition_rules": "Clean cuts. Keep authored gestures on the picture or typography layer.",
+    "typography_rules": "Use a serif family with high-contrast title text.",
+    "caption_rules": "Prefer approved captions and reserve safe screen space. Script-only cue placement is estimated.",
+    "audio_rules": "Retain usable source speech. Mix only explicit music and keep its level below source speech.",
+    "pacing_rules": "Avoid short repetitive cuts. Use onsets only from supplied music.",
+    "rubric": [
+      "Coherent shot order",
+      "Readable composition and captions",
+      "Motion that illustrates the content",
+      "Respect the approved text and data"
+    ],
+    "limitations": [
+      "Measured motion is a proxy for scenic continuity. Import a compatible stabilized source when needed."
+    ],
+    "provenance": [
+      {
+        "repository": "sutramotion",
+        "license": "project-owned",
+        "usage": "Original editable recipe and local assets"
+      },
+      {
+        "repository": "final-phase-lite",
+        "commit": "bf3114a2faa60d981ac5c00632e463a721e4b3de",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      }
+    ],
+    "example_projects": [
+      "fpv-scenic"
+    ],
+    "regression_tests": [
+      "tests/test_editing_skills.py::test_bundled_skill_projects",
+      "tests/test_editing_skills.py::test_verified_skill_export"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "ref": {
+      "id": "fpv-freestyle",
+      "version": "1.0.0"
+    },
+    "name": "FPV Freestyle",
+    "description": "Energetic visual-motion ranking with original flight framing preserved.",
+    "category": "fpv",
+    "workflows": [
+      "fpv"
+    ],
+    "thumbnail": "/web/assets/gallery/v1/editing-skills/fpv-freestyle.webp",
+    "motion_preview": "/web/assets/gallery/v1/editing-skills/fpv-freestyle.mp4",
+    "preview_label": "Verified FFmpeg example · original synthetic inputs",
+    "status": "partial",
+    "complexity": "low",
+    "renderers": [
+      "ffmpeg"
+    ],
+    "native_adapters": [],
+    "required_tools": [
+      "asset-inspection",
+      "timeline-edits"
+    ],
+    "optional_tools": [
+      "frame-review",
+      "transcript-review",
+      "visual-highlights",
+      "audio-onsets"
+    ],
+    "dependencies": [
+      "ffmpeg",
+      "ffprobe"
+    ],
+    "optional_dependencies": [
+      "visual-reviewer",
+      "speech-model",
+      "optical-stabilization"
+    ],
+    "media_types": [
+      "video",
+      "image",
+      "audio",
+      "script"
+    ],
+    "model_capabilities": [
+      "structured-json",
+      "vision-json"
+    ],
+    "instructions": [
+      "Select dynamic footage without claiming specific maneuver recognition.",
+      "Use shorter trims and preserve the original tilt and rotation."
+    ],
+    "tokens": {
+      "background": "#211924",
+      "accent": "#f48e58",
+      "foreground": "#fff3e6",
+      "typography": "sans",
+      "caption_position": "lower",
+      "motion": "none",
+      "contrast": 1,
+      "saturation": 1,
+      "min_shot_ms": 600,
+      "max_shot_ms": 2500,
+      "music_gain": 0.2
+    },
+    "templates": [],
+    "transition_rules": "Clean cuts. Keep authored gestures on the picture or typography layer.",
+    "typography_rules": "Use a sans family with high-contrast title text.",
+    "caption_rules": "Prefer approved captions and reserve safe screen space. Script-only cue placement is estimated.",
+    "audio_rules": "Retain usable source speech. Mix only explicit music and keep its level below source speech.",
+    "pacing_rules": "Use shorter trims and preserve the original tilt and rotation.",
+    "rubric": [
+      "Coherent shot order",
+      "Readable composition and captions",
+      "Motion that illustrates the content",
+      "Respect the approved text and data"
+    ],
+    "limitations": [
+      "Motion scores rank footage without maneuver labels or automatic stabilization."
+    ],
+    "provenance": [
+      {
+        "repository": "sutramotion",
+        "license": "project-owned",
+        "usage": "Original editable recipe and local assets"
+      },
+      {
+        "repository": "final-phase-lite",
+        "commit": "bf3114a2faa60d981ac5c00632e463a721e4b3de",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      }
+    ],
+    "example_projects": [
+      "fpv-freestyle"
+    ],
+    "regression_tests": [
+      "tests/test_editing_skills.py::test_bundled_skill_projects",
+      "tests/test_editing_skills.py::test_verified_skill_export"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "ref": {
+      "id": "whiteboard",
+      "version": "1.0.0"
+    },
+    "name": "Whiteboard",
+    "description": "Simple diagrams with progressive line and node reveals.",
+    "category": "education",
+    "workflows": [
+      "education"
+    ],
+    "thumbnail": "/web/assets/gallery/v1/editing-skills/whiteboard.webp",
+    "motion_preview": "/web/assets/gallery/v1/editing-skills/whiteboard.mp4",
+    "preview_label": "Verified HyperFrames example · original synthetic inputs",
+    "status": "implemented",
+    "complexity": "medium",
+    "renderers": [
+      "hyperframes"
+    ],
+    "native_adapters": [],
+    "required_tools": [
+      "asset-inspection",
+      "timeline-edits",
+      "motion-components"
+    ],
+    "optional_tools": [
+      "frame-review",
+      "transcript-review"
+    ],
+    "dependencies": [
+      "ffmpeg",
+      "ffprobe",
+      "hyperframes"
+    ],
+    "optional_dependencies": [
+      "visual-reviewer",
+      "speech-model"
+    ],
+    "media_types": [
+      "video",
+      "image",
+      "audio",
+      "script"
+    ],
+    "model_capabilities": [
+      "structured-json",
+      "vision-json"
+    ],
+    "instructions": [
+      "Use approved node labels and clear visual connections.",
+      "Reveal one diagram beat at a time."
+    ],
+    "tokens": {
+      "background": "#28242e",
+      "accent": "#ffe4ad",
+      "foreground": "#fff3e6",
+      "typography": "sans",
+      "caption_position": "lower",
+      "motion": "draw",
+      "contrast": 1,
+      "saturation": 1,
+      "min_shot_ms": 850,
+      "max_shot_ms": 4700,
+      "music_gain": 0.2
+    },
+    "templates": [
+      "flowchart",
+      "science"
+    ],
+    "transition_rules": "Clean cuts. Keep authored gestures on the picture or typography layer.",
+    "typography_rules": "Use a sans family with high-contrast title text.",
+    "caption_rules": "Prefer approved captions and reserve safe screen space. Script-only cue placement is estimated.",
+    "audio_rules": "Retain usable source speech. Mix only explicit music and keep its level below source speech.",
+    "pacing_rules": "Reveal one diagram beat at a time.",
+    "rubric": [
+      "Coherent shot order",
+      "Readable composition and captions",
+      "Motion that illustrates the content",
+      "Respect the approved text and data"
+    ],
+    "limitations": [
+      "Whiteboard graphics use authored vector components rather than simulated handwriting."
+    ],
+    "provenance": [
+      {
+        "repository": "sutramotion",
+        "license": "project-owned",
+        "usage": "Original editable recipe and local assets"
+      },
+      {
+        "repository": "final-phase-lite",
+        "commit": "bf3114a2faa60d981ac5c00632e463a721e4b3de",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      },
+      {
+        "repository": "motion-skills",
+        "commit": "e8ba1f4eb2bcca3d1639d7545b9cd2bcfe4a3c6f",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      }
+    ],
+    "example_projects": [
+      "whiteboard-reveal"
+    ],
+    "regression_tests": [
+      "tests/test_editing_skills.py::test_bundled_skill_projects",
+      "tests/test_editing_skills.py::test_verified_skill_export"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "ref": {
+      "id": "three-d-showcase",
+      "version": "1.0.0"
+    },
+    "name": "3D Showcase",
+    "description": "A native turntable or imported 3D scene inside an editable review composition.",
+    "category": "3d",
+    "workflows": [
+      "3d"
+    ],
+    "thumbnail": "/web/assets/gallery/v1/editing-skills/three-d-showcase.webp",
+    "motion_preview": "/web/assets/gallery/v1/editing-skills/three-d-showcase.mp4",
+    "preview_label": "Verified HyperFrames example · original synthetic inputs",
+    "status": "partial",
+    "complexity": "high",
+    "renderers": [
+      "hyperframes"
+    ],
+    "native_adapters": [
+      "threejs"
+    ],
+    "required_tools": [
+      "asset-inspection",
+      "timeline-edits",
+      "motion-components"
+    ],
+    "optional_tools": [
+      "frame-review",
+      "transcript-review",
+      "native-turntable"
+    ],
+    "dependencies": [
+      "ffmpeg",
+      "ffprobe",
+      "hyperframes"
+    ],
+    "optional_dependencies": [
+      "visual-reviewer",
+      "speech-model",
+      "threejs"
+    ],
+    "media_types": [
+      "video",
+      "image",
+      "audio",
+      "script"
+    ],
+    "model_capabilities": [
+      "structured-json",
+      "vision-json"
+    ],
+    "instructions": [
+      "Use a clean silhouette and a steady camera. Label native media as an intermediate.",
+      "Hold enough of the turntable to see changing surfaces."
+    ],
+    "tokens": {
+      "background": "#172036",
+      "accent": "#51c3cb",
+      "foreground": "#fff3e6",
+      "typography": "sans",
+      "caption_position": "lower",
+      "motion": "camera-push",
+      "contrast": 1,
+      "saturation": 1,
+      "min_shot_ms": 850,
+      "max_shot_ms": 4700,
+      "music_gain": 0.2
+    },
+    "templates": [
+      "animated-title",
+      "text-callout"
+    ],
+    "transition_rules": "Clean cuts. Keep authored gestures on the picture or typography layer.",
+    "typography_rules": "Use a sans family with high-contrast title text.",
+    "caption_rules": "Prefer approved captions and reserve safe screen space. Script-only cue placement is estimated.",
+    "audio_rules": "Retain usable source speech. Mix only explicit music and keep its level below source speech.",
+    "pacing_rules": "Hold enough of the turntable to see changing surfaces.",
+    "rubric": [
+      "Coherent shot order",
+      "Readable composition and captions",
+      "Motion that illustrates the content",
+      "Respect the approved text and data"
+    ],
+    "limitations": [
+      "Native procedural turntable is opt-in. Exploded views and custom camera choreography can be imported as rendered intermediates."
+    ],
+    "provenance": [
+      {
+        "repository": "sutramotion",
+        "license": "project-owned",
+        "usage": "Original editable recipe and local assets"
+      },
+      {
+        "repository": "final-phase-lite",
+        "commit": "bf3114a2faa60d981ac5c00632e463a721e4b3de",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      },
+      {
+        "repository": "threejs-skills",
+        "commit": "0e181866f095b5f06d005133876e926515390d95",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      }
+    ],
+    "example_projects": [
+      "product-turntable"
+    ],
+    "regression_tests": [
+      "tests/test_editing_skills.py::test_bundled_skill_projects",
+      "tests/test_editing_skills.py::test_verified_skill_export"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "ref": {
+      "id": "anime-story",
+      "version": "1.0.0"
+    },
+    "name": "Anime Story",
+    "description": "Sequence existing anime shots and retain their approved cast, dialogue and art.",
+    "category": "anime",
+    "workflows": [
+      "anime"
+    ],
+    "thumbnail": "/web/assets/gallery/v1/editing-skills/anime-story.webp",
+    "motion_preview": "/web/assets/gallery/v1/editing-skills/anime-story.mp4",
+    "preview_label": "Verified HyperFrames example · original synthetic inputs",
+    "status": "partial",
+    "complexity": "medium",
+    "renderers": [
+      "hyperframes"
+    ],
+    "native_adapters": [
+      "anime"
+    ],
+    "required_tools": [
+      "asset-inspection",
+      "timeline-edits",
+      "motion-components"
+    ],
+    "optional_tools": [
+      "frame-review",
+      "transcript-review"
+    ],
+    "dependencies": [
+      "ffmpeg",
+      "ffprobe",
+      "hyperframes"
+    ],
+    "optional_dependencies": [
+      "visual-reviewer",
+      "speech-model"
+    ],
+    "media_types": [
+      "video",
+      "image",
+      "audio",
+      "script"
+    ],
+    "model_capabilities": [
+      "structured-json",
+      "vision-json"
+    ],
+    "instructions": [
+      "Preserve the artwork and the selected channel's continuity by keeping the supplied shot order.",
+      "Use approved dialogue timing when available."
+    ],
+    "tokens": {
+      "background": "#281e33",
+      "accent": "#f8aa98",
+      "foreground": "#fff3e6",
+      "typography": "sans",
+      "caption_position": "lower",
+      "motion": "rise",
+      "contrast": 1,
+      "saturation": 1,
+      "min_shot_ms": 850,
+      "max_shot_ms": 4700,
+      "music_gain": 0.2
+    },
+    "templates": [
+      "animated-title",
+      "subtitle-highlight"
+    ],
+    "transition_rules": "Clean cuts. Keep authored gestures on the picture or typography layer.",
+    "typography_rules": "Use a sans family with high-contrast title text.",
+    "caption_rules": "Prefer approved captions and reserve safe screen space. Script-only cue placement is estimated.",
+    "audio_rules": "Retain usable source speech. Mix only explicit music and keep its level below source speech.",
+    "pacing_rules": "Use approved dialogue timing when available.",
+    "rubric": [
+      "Coherent shot order",
+      "Readable composition and captions",
+      "Motion that illustrates the content",
+      "Respect the approved text and data"
+    ],
+    "limitations": [
+      "Requires supplied anime scenes for character continuity. The editing recipe does not synthesize characters or infer speech alignment."
+    ],
+    "provenance": [
+      {
+        "repository": "sutramotion",
+        "license": "project-owned",
+        "usage": "Original editable recipe and local assets"
+      },
+      {
+        "repository": "final-phase-lite",
+        "commit": "bf3114a2faa60d981ac5c00632e463a721e4b3de",
+        "license": "MIT",
+        "usage": "Source reviewed for general techniques. No code, assets or branded designs imported."
+      }
+    ],
+    "example_projects": [
+      "anime-dialogue"
+    ],
+    "regression_tests": [
+      "tests/test_editing_skills.py::test_bundled_skill_projects",
+      "tests/test_editing_skills.py::test_verified_skill_export"
+    ]
+  }
+]

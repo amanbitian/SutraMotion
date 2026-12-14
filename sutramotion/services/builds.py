@@ -223,11 +223,13 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
         path.name: file_sha256(path) for path in rig.iterdir()
         if path.is_file() and path.suffix in {".png", ".yaml"}
     }) if rig_info else None
-    three_source, three_devices = None, []
+    three_source, three_devices, three_look = None, [], None
     if project.explainer_renderer == "threejs":
         from sutramotion.nodes import three_film
+        from sutramotion.nodes.three_looks import LOOKS, read_version
 
         three_source = three_film.fingerprint()
+        three_look = read_version(project_dir)
     motion_scenes = {}
     if programmable:
         from sutramotion.motion_engine import render as motion_render
@@ -254,6 +256,8 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
             if art.is_file():
                 scene_photo, scene_photo_hash = art, file_sha256(art)
         scene_config = {**config, "film_photo": str(scene_photo)} if scene_photo_hash else config
+        if native and three_look:
+            scene_config = {**scene_config, "three_look": three_look}
         if scene.get("source_clips"):
             scene_config = {**scene_config, **{
                 f"{name}_video": str(project_dir / "media" / f"{name}.mp4") for name in footage
@@ -266,6 +270,8 @@ def _render_format(work: Path, destination: Path, config: dict, order: list[str]
                                               align_proportional(audio[scene_id][1]["text_by_segment"], cuemap))
                       if native else None)
         visual_key = stable_hash({"source": visual_source, "scene": picture, "format": config,
+                                  **({"three_look": [three_look, LOOKS[three_look][project.motion_style.preset]]}
+                                     if native and three_look and project.motion_style else {}),
                                   "cuemap": cuemap.model_dump(mode="json"), "draft": draft, "visemes": avatar_data,
                                   "rig": rig_hash, "logo": logo_hash, "photo": scene_photo_hash, "footage": footage if scene.get("source_clips") else {},
                                   "compositor": file_sha256(Path(__file__).parents[1] / "avatar/compositor.py"),

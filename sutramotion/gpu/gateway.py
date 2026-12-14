@@ -152,7 +152,7 @@ def _reason(error: HTTPError) -> str:
         return ""
 
 
-def _request(path: str, timeout: int, *, payload: dict | None = None, role: str = "studio",
+def _request(path: str, timeout: float, *, payload: dict | None = None, role: str = "studio",
              url: str | None = None, method: str | None = None) -> dict:
     headers = {"X-DGPU-Project": "SutraMotion", "X-DGPU-Agent-Role": role, "X-DGPU-No-History": "true",
                "Accept": "application/json"}
@@ -227,9 +227,11 @@ def status() -> dict:
     return result
 
 
-def completion(payload: dict, *, timeout: int, role: str) -> dict:
+def completion(payload: dict, *, timeout: int, role: str, include_load_grace: bool = True) -> dict:
+    requested_at = monotonic()
     _confirm_gateway(role)
     started = monotonic()
-    result = _request("/chat/completions", timeout + LOAD_SECONDS, payload=payload, role=role)
+    remaining = timeout + LOAD_SECONDS if include_load_grace else max(.05, timeout - (started - requested_at))
+    result = _request("/chat/completions", remaining, payload=payload, role=role)
     _count(result, model=str(payload.get("model") or ""), seconds=monotonic() - started)
     return result

@@ -8,7 +8,7 @@ import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
-from pathlib import Path
+from pathlib import Path, PurePath
 from tempfile import TemporaryDirectory
 
 from sutramotion.gpu.editor_video import (
@@ -112,18 +112,19 @@ def write_captions(folder: Path, profile: Profile, cues: list[Cue], left: int, r
     (folder / "captions.vtt").write_text("\n\n".join(vtt) + "\n", encoding="utf-8")
 
 
-def compile_graph(timeline: Timeline, assets: dict, source: Callable[[dict], Path], profile: Profile,
-                  left: int, right: int, has_captions: bool) -> tuple[list[str], str, bool]:
+def compile_graph(timeline: Timeline, assets: dict, source: Callable[[dict], PurePath], profile: Profile,
+                  left: int, right: int, has_captions: bool, *, audio_only: bool = False, motion=None) -> tuple[list[str], str, bool]:
+    from sutramotion.services.ai_editor.motion import audio_volume
     width, height, fps = profile.width, profile.height, profile.fps
     length = seconds(right - left)
-    graph = [f"color=c=0x101216:s={width}x{height}:r={fps}:d={length},format=yuv420p[base]"]
+    graph = [] if audio_only else [f"color=c=0x101216:s={width}x{height}:r={fps}:d={length},format=yuv420p[base]"]
     command = ["-v", "error", "-nostdin", "-filter_complex_threads", "2"]
     video, audio = "base", []
     for index, (kind, span) in enumerate(spans(timeline, left, right)):
         clip = span.clip
         asset = assets[clip.asset_id]
         path = source(asset)
-        picture = kind == "video"
+        picture = kind == "video" and not audio_only
         still = asset["kind"] == "image"
         source_length = min(clip.source_out_ms - span.source_ms, math.ceil((span.end - span.start) * clip.speed))
         if source_length <= 0:
@@ -170,16 +171,18 @@ def compile_graph(timeline: Timeline, assets: dict, source: Callable[[dict], Pat
                 and (not audio_lengths or audio_lengths[clip.audio_stream] > span.source_ms)):
             filters = [f"atrim=duration={seconds(source_length)}", "asetpts=PTS-STARTPTS", *atempo(clip.speed),
                        "aresample=48000", "aformat=sample_fmts=fltp:channel_layouts=stereo",
-                       f"volume={clip.gain:.9f}", f"apad,atrim=duration={duration}", *fades(span, audio=True),
+                       audio_volume(motion, clip.id, left + span.start, clip.gain),
+                       f"apad,atrim=duration={duration}", *fades(span, audio=True),
                        # Some retimed inputs leave FFmpeg's synthetic delay packets without valid PTS.
                        # The sample count includes the inserted silence and gives each packet a continuous clock.
                        f"adelay={span.start}:all=1", "asetpts=N/SR/TB", f"apad,atrim=duration={length}"]
             graph += [f"[{index}:a:{clip.audio_stream}]{','.join(filters)}[a{index}]"]
             audio.append(f"[a{index}]")
-    if has_captions:
-        graph += [f"[{video}]subtitles=captions.ass[vout]"]
-    else:
-        graph += [f"[{video}]null[vout]"]
+    if not audio_only:
+        if has_captions:
+            graph += [f"[{video}]subtitles=captions.ass[vout]"]
+        else:
+            graph += [f"[{video}]null[vout]"]
     if audio:
         graph += [(f"{''.join(audio)}amix=inputs={len(audio)}:duration=longest:normalize=0,"
                    f"alimiter=limit=0.82:level=false:latency=true,apad,atrim=duration={length}[aout]")]

@@ -1,5 +1,7 @@
 import {presenterEditor} from './presenter-editor.js';
 import {animeStudio} from './anime.js';
+import {gallery, skillGallery, stopGalleryHover, updateGallerySamples} from './gallery.js';
+import {motionEntries, routes, visualEntries} from './gallery-registry.js';
 
 const pages=[['Home','⌂'],['Dashboard','▦'],['Ideas','✳'],['Projects','▤'],['Explainers','✦'],['Anime Creation','✧'],['AI Video Editor','◧'],['Voice Lab','♫'],['Preview','◫'],['Review','◉'],['Queue','≋'],['Facts','◇'],['Publish','↗'],['Settings','⚙'],['Presenter Studio','◉']];
 const seedIdeas=[{id:1,title:'How attention layers pass information',hook:'A visual walkthrough of local and global attention.',status:'ready',votes:8,tag:'Architecture'},{id:2,title:'Why small models are useful',hook:'A practical look at iteration speed and control.',status:'developing',votes:5,tag:'Explainer'},{id:3,title:'From text to tokens',hook:'Show a synthetic recruitment sentence becoming vectors.',status:'inbox',votes:3,tag:'Basics'}];
@@ -46,7 +48,7 @@ function publish(){return `${heading('Release desk','Ship with confidence.','App
 function settings(){return `${heading('Studio settings','Make the studio yours.','Brand, providers, team roles, and storage behavior.',button('Save settings','save-settings','btn primary'))}<div class="grid two">${card('Brand identity',`<div style="display:flex;align-items:center;gap:15px"><img src="../web/assets/emblem.png" style="width:64px;height:64px;object-fit:contain"/><div><strong>SutraMotion</strong><div class="subtle">Where Stories Come Alive</div></div></div><img src="../web/assets/banner.png" alt="SutraMotion Stories in Motion banner" style="width:100%;max-height:130px;object-fit:cover;object-position:center 55%;border-radius:8px;margin-top:12px"/><p class="subtle">Supplied SutraMotion emblem and banner. Theme switching uses the brand palette.</p><div class="actions">${button('Indigo theme','theme-indigo','btn')}${button('Parchment theme','theme-paper','btn')}</div>`)}${card('Provider setup',`<div class="needs"><div class="need"><i>♫</i><span>Kokoro draft voice<small>Provider environment not configured</small></span></div><div class="need"><i>⚙</i><span>GPU workers<small>Not touched during model training</small></span></div><div class="need"><i>◇</i><span>Local LLM endpoint<small>Optional · not connected</small></span></div></div>`)}${card('Team access',`<p class="subtle">Roles in the full app: Owner · Producer · Reviewer · Viewer. Authentication setup is required before LAN deployment.</p>`)}${card('Storage cleanup',`<p class="subtle">Cache is empty. Cleanup will require a dry run and respects pinned release bundles and accepted takes.</p>${button('Preview cleanup','gc','btn')}`)}</div>`}
 function body(){if(state.user){const connected=liveBody();if(connected!==null)return connected}switch(state.page){case'Dashboard':return heading('Workspace','Dashboard','Sign in to the local studio to see your videos.');case'Anime Creation':return heading('Production','Story Studio','Sign in to create and view episodes.');case'Explainers':return heading('Production','Animated explainers','Sign in to the local studio to create a draft.');case'Home':return home();case'Ideas':return ideaBoard();case'Projects':case'Storyboard':return state.page==='Storyboard'?storyboard():projects();case'Voice Lab':return voice();case'Preview':return preview();case'Review':return review();case'Queue':return queue();case'Facts':return facts();case'Publish':return publish();default:return settings()}}
 function login(){return `<div class="login-wrap"><form id="login-form" class="card login-card"><img src="../web/assets/emblem.png" alt="SutraMotion"/><div class="eyebrow">LOCAL PRODUCTION STUDIO</div><h1>Welcome back.</h1><p class="subtle">Sign in with your SutraMotion account.</p><label>Username or email<input name="username" class="field" autocomplete="username" required></label><label>Password<input name="password" type="password" class="field" autocomplete="current-password" required></label><button class="btn primary">Sign in</button><div class="subtle">Create the first owner with <code>sutramotion user add NAME --role owner</code>.</div></form></div>`}
-function render(){document.documentElement.dataset.theme=state.theme;if(state.authRequired){app.innerHTML=login();return}const mobile=['Home','Dashboard','Projects','Explainers','Anime Creation','AI Video Editor','Review','Queue','Presenter Studio'];const nav=(items,cls='')=>`<nav class="nav ${cls}">${items.map(([name,icon])=>name==='AI Video Editor'?`<a href="/ai-editor"><span class="ico" aria-hidden="true">${icon}</span>${name}</a>` : `<button class="${state.page===name?'active':''}" data-page="${name}"><span class="ico" aria-hidden="true">${icon}</span>${name}</button>`).join('')}</nav>`;app.innerHTML=`<div class="shell"><aside class="sidebar"><div class="brand"><img src="../web/assets/emblem.png" alt="SutraMotion emblem"><div><strong>SutraMotion</strong><small>Stories in motion</small></div></div><div><div class="nav-label">Workspace</div>${nav(pages.slice(0,5))}</div><div><div class="nav-label">Production</div>${nav(pages.slice(5,11))}</div><div><div class="nav-label">Manage</div>${nav(pages.slice(11))}</div><div class="side-bottom"><div class="training-note"><b>${state.gpus?.state==='enabled'?'GPU scheduling enabled':'Models run in Dual GPU Studio'}</b></div><div class="user"><div class="avatar">${esc((state.user?.name||'AP').slice(0,2).toUpperCase())}</div><span>${esc(state.user?.name||'Aman Pratap')}<small>${esc(state.user?.role||'Local demo')} · local studio</small></span></div></div>${nav(pages.filter(p=>mobile.includes(p[0])),'mobile-nav')}</aside><main class="main"><header class="topbar"><div class="crumb">Studio <span> / </span><b>${state.page}</b></div><div class="top-actions"><span class="pill gray hide-mobile">LOCAL WORKSPACE</span>${button('⌕','search','icon-btn')} ${button(state.theme==='indigo'?'◐':'☼','theme-toggle','icon-btn')}${state.user&&!state.user.no_login?button('↪','logout','icon-btn'):''}</div></header><div class="content">${body()}</div></main></div>`;}
+function render(){stopGalleryHover();document.documentElement.dataset.theme=state.theme;if(state.authRequired){app.innerHTML=login();return}const mobile=['Home','Dashboard','Projects','Explainers','Anime Creation','AI Video Editor','Review','Queue','Presenter Studio'];const nav=(items,cls='')=>`<nav class="nav ${cls}">${items.map(([name,icon])=>name==='AI Video Editor'?`<a href="/ai-editor"><span class="ico" aria-hidden="true">${icon}</span>${name}</a>` : `<button class="${state.page===name?'active':''}" data-page="${name}"><span class="ico" aria-hidden="true">${icon}</span>${name}</button>`).join('')}</nav>`;app.innerHTML=`<div class="shell"><aside class="sidebar"><div class="brand"><img src="../web/assets/emblem.png" alt="SutraMotion emblem"><div><strong>SutraMotion</strong><small>Stories in motion</small></div></div><div><div class="nav-label">Workspace</div>${nav(pages.slice(0,5))}</div><div><div class="nav-label">Production</div>${nav(pages.slice(5,11))}</div><div><div class="nav-label">Manage</div>${nav(pages.slice(11))}</div><div class="side-bottom"><div class="training-note"><b>${state.gpus?.state==='enabled'?'GPU scheduling enabled':'Models run in Dual GPU Studio'}</b></div><div class="user"><div class="avatar">${esc((state.user?.name||'AP').slice(0,2).toUpperCase())}</div><span>${esc(state.user?.name||'Aman Pratap')}<small>${esc(state.user?.role||'Local demo')} · local studio</small></span></div></div>${nav(pages.filter(p=>mobile.includes(p[0])),'mobile-nav')}</aside><main class="main"><header class="topbar"><div class="crumb">Studio <span> / </span><b>${state.page}</b></div><div class="top-actions"><span class="pill gray hide-mobile">LOCAL WORKSPACE</span>${button('⌕','search','icon-btn')} ${button(state.theme==='indigo'?'◐':'☼','theme-toggle','icon-btn')}${state.user&&!state.user.no_login?button('↪','logout','icon-btn'):''}</div></header><div class="content">${body()}</div></main></div>`;}
 function page(name) {
     state.page = name;
     render();
@@ -123,8 +125,14 @@ function motionControls(prefix, direction = {}) {
     const select = (name, title, entries, selected) => `<label>${title}<select class="field" name="${prefix}_${name}">
         ${entries.map(([value, label]) => `<option value="${esc(value)}" ${value === selected ? 'selected' : ''}>${esc(label)}</option>`).join('')}
     </select></label>`;
-    const designs = (state.motionStyles || []).map(style => [style.id, style.name]);
-    return `${select('style','Motion style',[['auto','Automatically select a style'], ...designs],direction.style?.id || 'auto')}
+    const designs = motionEntries(state.motionStyles || []);
+    const current = direction.style?.id || 'auto';
+    if (current !== 'auto' && !designs.some(style => style.id === current)) {
+        designs.push({id: current, name: current, fallback: 'Preview unavailable'});
+    }
+    return `<fieldset><legend>Motion style</legend>${gallery(
+        [{id: 'auto', name: 'Automatic', description: 'Select a style from the scene content.'}, ...designs],
+        {name: prefix + '_style', value: current, scope: 'motion', label: 'Motion styles', favorite: true})}</fieldset>
         <div class="form-row">
         ${select('effects','Effects',[['none','None'],['sparks','Sparks'],['paper','Paper particles'],['dust','Dust'],['scanlines','Scanlines']],direction.effects || 'none')}
         ${select('camera','Camera',[['still','Still'],['push','Slow push'],['drift','Drift']],direction.camera || 'still')}
@@ -208,14 +216,29 @@ function motionProduction() {
     </details>`);
 }
 
+function coverEntry(item, name = item.title, description = '') {
+    const image = state.projectCovers?.[item.id];
+    return {id: item.id, name, description, fallback: 'Cover pending',
+        samples: image ? [{image, label: 'Generated project cover'}] : []};
+}
+
+async function selectFilm(id, restoreFocus = false) {
+    state.filmId = id;
+    state.filmJob = null;
+    state.filmBundleId = null;
+    state.filmEditOpen = false;
+    state.filmEditScene = null;
+    state.filmProposal = null;
+    await refreshLive('Explainers');
+    if (restoreFocus) app.querySelector('[name="film_picker"]:checked')?.focus();
+}
+
 function explainerWorkspace(producer) {
     const catalog = state.filmCatalog;
     const selected = catalog?.projects.find(item => item.id === state.filmId);
     const savedStyles = catalog?.projects.filter(item => item.style_name && item.episode === 1) || [];
     const clonedVoices = (state.presenterProfiles || []).filter(p => p.kind === 'voice');
-    const styles = Object.entries(catalog?.styles || {}).map(([key, item], index) =>
-        `<label class="film-style film-style-${esc(key)}"><input type="radio" name="preset" value="${esc(key)}"
-            ${index === 0 ? 'checked' : ''}><span><strong>${esc(item.name)}</strong><small>${esc(item.description)}</small></span></label>`).join('');
+    const styles = visualEntries(catalog?.styles || {});
     const film = state.filmBundle;
     const status = state.filmStatus;
     const proposal = state.filmProposal?.project === selected?.id ? state.filmProposal : null;
@@ -268,20 +291,10 @@ function explainerWorkspace(producer) {
             <button class="btn" type="submit" value="discard">Discard</button></form>` : ''}
     `) : card('Drafts', '<p class="subtle">Choose a film to preview or revise.</p>');
     const form = producer && catalog ? card('New explainer', `<form id="film-create">
-        <fieldset><legend>Video creation route</legend><div class="film-styles">
-            <label class="film-style"><input type="radio" name="renderer" value="threejs" checked>
-                <span><strong>Three.js animated workflow</strong><small>Three-dimensional animated visuals, with SutraMotion narration and captions.</small></span></label>
-            <label class="film-style"><input type="radio" name="renderer" value="classic">
-                <span><strong>Classic SutraMotion</strong><small>Storyboard, captions, and video from the existing renderer.</small></span></label>
-            <label class="film-style"><input type="radio" name="renderer" value="programmable">
-                <span><strong>Programmable Motion</strong><small>Motion styles and narration cues.</small></span></label>
-        </div></fieldset>
-        <fieldset id="film-motion-settings" hidden disabled><legend>Motion style gallery</legend>
-            <div class="film-styles">${(state.motionStyles || []).map(style => `<button type="button" class="film-style motion-sample"
-                data-motion-style="${esc(style.id)}" aria-pressed="false">
-                <img src="/assets/motion/${esc(style.id)}.webp" width="384" height="216" loading="lazy" alt="">
-                <span><strong>${esc(style.name)}</strong>
-                <small>${esc(style.description)}</small></span></button>`).join('')}</div>
+        <fieldset><legend>Video creation route</legend>${gallery(routes,
+            {name: 'renderer', value: 'threejs', label: 'Creation routes', filter: false})}</fieldset>
+        <label><input type="checkbox" name="three_look" value="1.0.0"> Use enhanced Three.js visuals</label>
+        <fieldset id="film-motion-settings" hidden disabled><legend>Programmable Motion settings</legend>
             ${motionControls('motion')}
             <label>Render device <select name="motion_device" class="field"><option value="cpu">CPU only</option><option value="auto">Browser automatic</option></select></label>
             <label><input type="checkbox" name="motion_review"> Require local vision review</label>
@@ -298,9 +311,11 @@ function explainerWorkspace(producer) {
             <label>Narration script<textarea class="field" name="script" rows="9" maxlength="200000" required></textarea></label>
             <p class="subtle">Use ## for a chapter and ### for a scene title. Separate narration beats with blank lines.</p>
         </fieldset>
-        <fieldset><legend>Visual style</legend><div class="film-styles">${styles}</div></fieldset>
-        <label>Reuse a saved style<select class="field" name="reuse_style"><option value="">Use the selected preset</option>
-            ${savedStyles.map(item => `<option value="${esc(item.id)}">${esc(item.style_name)}</option>`).join('')}</select></label>
+        <fieldset id="film-preset-gallery"><legend>Visual style</legend>${gallery(styles,
+            {name: 'preset', value: styles[0]?.id, label: 'Visual styles', favorite: true})}</fieldset>
+        <details><summary>Reuse a saved style</summary>${gallery(
+            [{id: '', name: 'Use the selected preset'}, ...savedStyles.map(item => coverEntry(item, item.style_name, item.title))],
+            {name: 'reuse_style', value: '', label: 'Saved styles', filter: savedStyles.length > 3})}</details>
         <div class="form-row">
             <label data-film-idea-only>Target seconds<input class="field" name="seconds" type="number" min="12" max="10800" value="30">
                 <small class="subtle" id="film-length"></small></label>
@@ -353,18 +368,26 @@ function explainerWorkspace(producer) {
         + (producer ? motionProduction() : '')
         + (state.liveError ? `<p role="alert">${esc(state.liveError)}</p>` : '')
         + (status && !selected ? `<div id="film-status" role="status">${jobStatus(status)}</div>` : '')
-        + `<div class="grid two">${form}<div class="grid"><label>Your films
-            <select class="field" id="film-picker"><option value="">Choose a film</option>
-            ${(catalog?.projects || []).map(item => `<option value="${esc(item.id)}" ${item.id === state.filmId ? 'selected' : ''}>
-            ${esc(item.title)}${item.episodes > 1 ? ' · Episode ' + item.episode : ''}</option>`).join('')}</select>
-            </label>${selectedPanel}</div></div>`;
+        + skillGallery('Explainers')
+        + `<div class="film-gallery-workspace">${card('Your films', gallery((catalog?.projects || []).map(item =>
+            coverEntry(item, item.title, item.episodes > 1 ? 'Episode ' + item.episode : '')),
+            {name: 'film_picker', value: state.filmId, label: 'Your films'}),
+            selected ? '<button class="btn" type="button" data-film-clear>Clear selection</button>' : '')}
+            ${selected ? selectedPanel : ''}${form}</div>`;
 }
 
 app.addEventListener('change', event => {
-    if (event.target.name === 'renderer' && event.target.form?.id === 'film-create') {
-        const motion = event.target.form.querySelector('#film-motion-settings');
-        motion.hidden = event.target.value !== 'programmable';
+    if (['renderer', 'three_look', 'footage'].includes(event.target.name) && event.target.form?.id === 'film-create') {
+        const form = event.target.form;
+        const renderer = form.elements.renderer.value;
+        const motion = form.querySelector('#film-motion-settings');
+        const toggle = form.elements.three_look;
+        const recorded = form.elements.footage.files.length > 0;
+        toggle.disabled = toggle.closest('label').hidden = renderer !== 'threejs' || recorded;
+        motion.hidden = renderer !== 'programmable';
         motion.disabled = motion.hidden;
+        updateGallerySamples(form.querySelector('#film-preset-gallery'),
+            visualEntries(state.filmCatalog.styles, recorded ? 'classic' : renderer, toggle.checked));
     }
     if (event.target.name === 'scene' && event.target.form?.id === 'motion-project') {
         state.motionScene = event.target.value;
@@ -386,11 +409,9 @@ app.addEventListener('change', event => {
 });
 
 app.addEventListener('click', async event => {
-    const style = event.target.closest('[data-motion-style]');
-    if (style) {
-        const input = style.form.elements.motion_style;
-        input.value = style.dataset.motionStyle;
-        input.dispatchEvent(new Event('change', {bubbles:true}));
+    if (event.target.closest('[data-film-clear]')) {
+        selectFilm('');
+        return;
     }
     const stop = event.target.closest('[data-motion-stop]');
     if (stop) {
@@ -403,11 +424,6 @@ app.addEventListener('click', async event => {
 
 app.addEventListener('change', event => {
     const input = event.target;
-    if (input.name === 'motion_style' && input.form?.id === 'film-create') {
-        for (const button of input.form.querySelectorAll('[data-motion-style]')) {
-            button.setAttribute('aria-pressed', String(button.dataset.motionStyle === input.value));
-        }
-    }
     if (input.name !== 'topic_suggestion' || input.form?.id !== 'motion-channel' || !input.value) return;
     const topics = input.form.elements.topics;
     const existing = topics.value.split('\n').map(line => line.trim()).filter(Boolean);
@@ -692,6 +708,7 @@ app.addEventListener('submit', async event => {
                 voice: fields.get('voice'), audio: fields.get('audio'), character: fields.has('character'),
                 align: fields.get('align'), video_device: fields.get('video_device'), render_now: fields.has('render_now'),
                 renderer: fields.get('renderer') === 'programmable' ? 'classic' : fields.get('renderer') || 'threejs',
+                ...(fields.has('three_look') && !fields.get('footage')?.size ? {three_look: fields.get('three_look')} : {}),
                 ...(fields.get('renderer') === 'programmable' ? {motion:{direction:motionDirection(fields, 'motion'),
                     device:fields.get('motion_device'), visual_review:fields.has('motion_review')}} : {}),
                 reuse_style: fields.get('reuse_style') || null, style_name: fields.get('style_name'), style,
@@ -847,7 +864,7 @@ function presenterWorkspace(producer) {
     const tools = presenter.view(producer);
     const content = section === 'editor' ? tools + presenterVideoTools(producer)
         : tools + presenterProfiles(section === 'voice' ? 'voice' : 'presenter');
-    return intro + presenter.switcher() + error
+    return intro + presenter.switcher() + error + skillGallery('Presenter Studio')
         + `<div id="presenter-workspace" role="tabpanel" aria-labelledby="presenter-tab-${section}">${content}</div>`;
 }
 
@@ -886,7 +903,7 @@ function liveBody() {
             <p>${esc(p.stage)} · ${esc(p.build_class)}</p></div>${button('Open', 'live-project:' + p.id)}</div>`).join('');
         const current = (state.jobs || []).filter(job => ['queued', 'running'].includes(job.state));
         return heading('Workspace', 'Studio overview', '', refresh)
-            + loadNote + card('Projects', active || '<p>No projects yet.</p>')
+            + loadNote + skillGallery() + card('Projects', active || '<p>No projects yet.</p>')
             + card('Active jobs', current.length ? current.map(j => `<strong>${esc(j.project_id)}</strong>${jobStatus(j)}`).join('') : '<p>No active jobs.</p>')
             + card('GPU lanes', state.gpus?.lanes.length
                 ? state.gpus.lanes.map(lane => `<p>${esc(lane.name)} · ${esc(lane.state)}</p>`).join('')
@@ -921,9 +938,10 @@ function liveBody() {
     }
     if (state.page === 'Projects') {
         return heading('Workspace', 'Projects', '', refresh + (producer ? button('New project', 'live-create-project') : ''))
-            + loadNote + card('Production projects', state.projects.map(p =>
-                `<div class="project-row"><div class="grow"><strong>${esc(p.title)}</strong><p>${esc(p.stage)} · ${esc(p.formats.join(', '))}</p></div>`
-                + button('Open storyboard', 'live-project:' + p.id) + '</div>').join('') || '<p>No projects yet.</p>');
+            + loadNote + card('Production projects', gallery(state.projects.map(p => ({
+                ...coverEntry(p, p.title, p.stage + ' · ' + p.formats.join(', ')),
+                action: {id: 'live-project:' + p.id, label: 'Open storyboard'},
+            })), {label: 'Production projects'}));
     }
     if (state.page === 'Storyboard') {
         if (!project) return card('Storyboard', loadNote + projectSelect);
@@ -986,8 +1004,9 @@ async function refreshLive(pageName) {
         state.liveError = '';
         const projectPages = ['Projects', 'Storyboard', 'Voice Lab', 'Preview', 'Review', 'Publish', 'Facts', 'Settings'];
         if (pageName === 'Explainers') {
-            [state.filmCatalog, state.motionStyles] = await Promise.all([
+            [state.filmCatalog, state.motionStyles, state.projectCovers] = await Promise.all([
                 api('/api/explainers'), api('/api/motion/styles').then(data => data.styles).catch(() => []),
+                api('/api/project-covers').then(data => data.covers).catch(() => ({})),
             ]);
             try { state.presenterProfiles = (await api('/api/presenter-studio/profiles')).profiles; } catch { state.presenterProfiles = []; }
             if (['owner','producer'].includes(state.user.role)) {
@@ -1013,7 +1032,9 @@ async function refreshLive(pageName) {
                     jobs.find(item => item.project_id === selected.id);
             }
         } else if (projectPages.includes(pageName)) {
-            state.projects = await api('/api/projects');
+            [state.projects, state.projectCovers] = await Promise.all([api('/api/projects'),
+                pageName === 'Projects' ? api('/api/project-covers').then(data => data.covers).catch(() => ({}))
+                    : Promise.resolve(state.projectCovers)]);
             const project = state.projects.find(p => p.id === state.projectId) || state.projects[0];
             state.liveProject = project;
             state.projectId = project?.id;
@@ -1086,14 +1107,8 @@ app.addEventListener('change', event => {
         render();
         return;
     }
-    if (event.target.id === 'film-picker') {
-        state.filmId = event.target.value;
-        state.filmJob = null;
-        state.filmBundleId = null;
-        state.filmEditOpen = false;
-        state.filmEditScene = null;
-        state.filmProposal = null;
-        refreshLive('Explainers');
+    if (event.target.name === 'film_picker') {
+        selectFilm(event.target.value, true);
         return;
     }
     if (event.target.id === 'film-bundle') {

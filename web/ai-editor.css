@@ -82,6 +82,68 @@
 .edit-monitor-deck video, .edit-monitor-deck img { display: block; width: 100%; max-height: var(--monitor-height); object-fit: contain; }
 .edit-monitor-deck.compare video, .edit-monitor-deck.compare img { max-height: calc(var(--monitor-height) - 20px); }
 .edit-monitor-deck audio { width: min(96%, 420px); margin: 12px 0; }
+#live-view { margin: 0; }
+#live-viewport { position: relative; height: var(--monitor-height); overflow: hidden; background: #0d0a14; }
+#live-canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(var(--preview-scale, 1));
+  overflow: hidden; font-family: Arial, "Liberation Sans", sans-serif; }
+#live-canvas .live-layer { position: absolute; inset: 0; width: 100%; height: 100%; display: grid; place-items: center;
+  max-height: none; margin: 0; pointer-events: none; }
+#live-canvas .art { display: grid; place-items: center; text-align: center; white-space: pre-line;
+  overflow: hidden; font-weight: 700; }
+#live-canvas .group-art { position: absolute; inset: 0; }
+#live-canvas .caption { position: absolute; bottom: 10%; max-width: 82%; padding: .25em .5em;
+  color: white; background: #000b; line-height: 1.16; }
+#live-safe { pointer-events: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  border: 1px dashed #fff9; box-shadow: 0 0 0 1px #0006; }
+#live-controls { padding: 0 11px 8px; }
+#live-controls .edit-actions-row { align-items: center; margin-block: 4px; }
+#live-controls label { color: var(--edit-subtle); font-size: 11px; }
+#live-controls select { width: auto; padding: 3px 5px; }
+#live-range input { width: 5.5rem; }
+#live-readout { display: block; }
+#object-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+#object-overlay canvas, #object-outlines { position: absolute; inset: 0; width: 100%; height: 100%; }
+#live-viewport.object-editing { touch-action: none; cursor: crosshair; }
+#live-viewport.object-editing .live-layer { pointer-events: auto; }
+#live-viewport.object-editing .live-layer:has(> .art), #live-viewport.object-editing .live-layer:has(> .group-art) {
+  pointer-events: none;
+}
+#live-viewport.object-editing .live-layer > .art { pointer-events: auto; }
+.object-outline { position: absolute; border: 1px solid #ffb46d; box-shadow: 0 0 0 1px #14101c88; }
+.object-outline .object-handle { pointer-events: auto; position: absolute; width: 13px; height: 13px; padding: 0;
+  border: 1px solid #211524; background: #ffb46d; border-radius: 2px; }
+.object-handle[data-gesture="scale"] { right: -7px; bottom: -7px; cursor: nwse-resize; }
+.object-handle[data-gesture="rotation"] { top: -15px; left: calc(50% - 6px); border-radius: 50%; cursor: grab; }
+#object-selection { display: flex; flex-wrap: wrap; gap: 4px; }
+#object-selection button[aria-pressed="true"], #mark-live-region[aria-pressed="true"] { border-color: #ffb46d; }
+#object-inspector form, #object-review { margin-top: 12px; }
+#object-changes { margin-block: 4px; padding-inline-start: 20px; }
+#motion-inspector .edit-module { margin-block: 10px; }
+#motion-inspector .edit-edit-form { margin-block: 8px; }
+#motion-curve { display: block; width: 100%; height: 100px; background: #161321; border-radius: 6px; touch-action: none; }
+#motion-component-image { width: 100%; max-height: 130px; object-fit: contain; background: #161321; border-radius: 6px; }
+#motion-transitions input { width: 70px; }
+#motion-lane { min-width: 0; }
+.edit-motion-scale { position: relative; min-height: 28px; border-block: 1px solid #624d6e; background: #211a2e; }
+.edit-motion-scale span { font-size: 11px; padding: 2px 6px; color: var(--edit-subtle); }
+.edit-motion-marker { position: absolute; top: 5px; width: 12px; height: 12px; padding: 0; border: 1px solid #211524;
+  background: #ffb46d; transform: translateX(-50%) rotate(45deg); cursor: ew-resize; touch-action: none; }
+.edit-motion-marker.cue { background: #9ce0c5; border-radius: 40%; cursor: pointer; }
+.edit-motion-marker[aria-pressed="true"] { outline: 2px solid white; }
+.skill-workbench { padding: 12px 16px; grid-column: 1 / -1; }
+.skill-workbench > summary { cursor: pointer; font-weight: 700; }
+#editing-skills-panel { margin-top: 12px; }
+.skill-workbench .skill-columns { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+.skill-workbench .edit-module { margin-top: 10px; }
+.skill-workbench .skill-details > div, .skill-workbench .skill-result, .skill-workbench .skill-note { padding: 10px; border: 1px solid #42364e; border-radius: 8px; }
+.skill-workbench pre { white-space: pre-wrap; max-height: 280px; overflow: auto; }
+.skill-workbench textarea { min-height: 60px; }
+.skill-workbench .gallery-grid { max-height: 430px; overflow: auto; }
+.skill-workbench .skill-table { max-height: 270px; overflow: auto; }
+@media (max-width: 760px) { .skill-workbench .skill-columns { grid-template-columns: 1fr; } }
+.edit-asset-controls { display: flex; align-items: center; gap: 2px; }
+.edit-viewer:fullscreen { background: var(--edit-inset); display: flex; flex-direction: column; }
+.edit-viewer:fullscreen #live-viewport { height: calc(100dvh - 180px); }
 .edit-viewer-footer { display: flex; gap: 8px; justify-content: space-between; align-items: center; padding: 0 11px 11px; }
 .edit-viewer-readout { display: grid; gap: 3px; color: var(--edit-subtle); font-size: 10px; min-width: 0; }
 .edit-viewer-readout time { color: var(--edit-hot); font: 12px ui-monospace, monospace; }

@@ -71,6 +71,7 @@ class Brief(Strict):
     seconds: int = Field(default=30, ge=12, le=LONGEST_SECONDS)
     format: Literal["youtube", "reel", "both"] = "youtube"
     renderer: Literal["classic", "threejs"] = "classic"
+    three_look: Literal["1.0.0"] | None = None
     motion: Manifest | None = None
     style: MotionStyle = MotionStyle()
     reuse_style: str | None = Field(default=None, pattern=r"^[a-z0-9_]{1,64}$")
@@ -715,6 +716,10 @@ def create(root: Path, brief: Brief, plan: FilmPlan | CutFilm | None = None, *, 
                 target = Path(temp.name)
                 save_yaml(target / "project.yaml", {**document, "id": project_id, "title": title})
                 save_yaml(target / "storyboard.yaml", story.model_dump(mode="json", by_alias=True, exclude_none=True))
+                if brief.three_look and document["explainer_renderer"] == "threejs":
+                    from sutramotion.nodes.three_looks import SIDECAR
+
+                    (target / SIDECAR).write_text(json.dumps({"version": brief.three_look}), encoding="utf-8")
                 if brief.motion and brief.motion.enabled:
                     from sutramotion.motion_engine.registry import read_manifest
 
@@ -838,7 +843,8 @@ def queue_local_film(queue: JobQueue, brief: Brief) -> dict:
     check_length(brief)
     project_id = f"film_{uuid4().hex[:12]}_1"
     formats = ["youtube", "reel"] if brief.format == "both" else [brief.format]
-    job_id = queue.enqueue(project_id, formats, brief.model_dump(mode="json"), kind="explainer_create")
+    payload = brief.model_dump(mode="json", exclude={"three_look"} if brief.three_look is None else None)
+    job_id = queue.enqueue(project_id, formats, payload, kind="explainer_create")
     return {"id": project_id, "job_id": job_id, "state": "queued"}
 
 

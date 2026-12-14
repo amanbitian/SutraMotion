@@ -24,4 +24,6 @@ sutramotion = "sutramotion.cli:app"
 include = ["sutramotion*"]
 
 [tool.setuptools.package-data]
+"sutramotion.services.ai_editor" = ["editing-skills.json"]
+"sutramotion.services.ai_editor.hyperframes" = ["runner.mjs", "Dockerfile", ".dockerignore", "package.json", "package-lock.json"]
 "sutramotion.motion_engine" = ["styles.json", "scene.js", "story.js", "render.cjs", "physics.cjs", "package.json", "package-lock.json"]

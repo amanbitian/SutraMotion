@@ -5,14 +5,28 @@ import json
 import os
 import shutil
 from pathlib import Path
+from typing import Literal
+
+from pydantic import Field
 
 from sutramotion.compile.mentions import marks
 from sutramotion.engine.hashing import file_sha256, stable_hash
 from sutramotion.jobs.cancellation import run_process
+from sutramotion.models.base import Strict
 from sutramotion.models.cuemap import CueMap
+from sutramotion.motion_engine.contracts import Color
 from sutramotion.nodes.film_graphics import PALETTES
+from sutramotion.nodes.three_looks import LOOKS
 
 ASSETS = Path(__file__).with_name("three_film")
+
+
+class ProductShot(Strict):
+    """Opt-in native turntable with bounded procedural geometry."""
+    shape: Literal["bottle", "device", "case"] = "device"
+    color: Color = "#4ab9bb"
+    turns: float = Field(default=1, ge=.25, le=3)
+    explode: float = Field(default=0, ge=0, le=1.5)
 
 
 def module_directory() -> Path:
@@ -38,7 +52,7 @@ def spoken_marks(scene: dict, cuemap: CueMap, words: list) -> list[int]:
 
 
 def scene_data(scene: dict, fmt: dict, cuemap: CueMap, *, draft: bool, device: str,
-               item_marks: list[int] | None = None) -> dict:
+               item_marks: list[int] | None = None, product: ProductShot | None = None) -> dict:
     """Describe one scene to the browser; it receives data only, never code."""
     style = fmt["motion_style"]
     background, surface, ink, accent = PALETTES[style["preset"]][:4]
@@ -47,7 +61,10 @@ def scene_data(scene: dict, fmt: dict, cuemap: CueMap, *, draft: bool, device: s
         red, green, blue = (int(custom[index:index + 2], 16) for index in (1, 3, 5))
         ink = "#191817" if red * .299 + green * .587 + blue * .114 > 150 else "#F5F3FF"
     params = scene["params"]
+    version = fmt.get("three_look")
     return {
+        **({"product": product.model_dump(mode="json")} if product else {}),
+        **({"look": LOOKS[version][style["preset"]]} if version else {}),
         "title": scene["title"], "cards": params.get("cards", []), "diagram": params.get("math_diagram"),
         "motif": params.get("illustration", "path"), "layout": params.get("layout", "split"),
         "frames": cuemap.total_frames, "draft": draft, "device": device,
@@ -62,7 +79,7 @@ def scene_data(scene: dict, fmt: dict, cuemap: CueMap, *, draft: bool, device: s
 
 
 def render(scene: dict, fmt: dict, cuemap: CueMap, output: Path, draft: bool, *, device: str = "auto",
-           item_marks: list[int] | None = None) -> str:
+           item_marks: list[int] | None = None, product: ProductShot | None = None) -> str:
     """Write ``output`` and its PNG still, and return ``gpu`` or ``cpu``."""
     node = shutil.which("node")
     ffmpeg = shutil.which("ffmpeg")
@@ -70,7 +87,7 @@ def render(scene: dict, fmt: dict, cuemap: CueMap, output: Path, draft: bool, *,
         raise RuntimeError("The local Three.js renderer needs Node.js and FFmpeg on PATH")
     config = output.with_suffix(".json")
     config.write_text(json.dumps(scene_data(scene, fmt, cuemap, draft=draft, device=device,
-                                            item_marks=item_marks)), encoding="utf-8")
+                                            item_marks=item_marks, product=product)), encoding="utf-8")
     result = run_process([node, str(ASSETS / "render.cjs"), str(config), str(output), ffmpeg],
                          timeout=max(300, cuemap.total_frames / 2))
     if result.returncode:

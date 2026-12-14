@@ -7,7 +7,7 @@ This checklist continues from `d054e65`, the supplied independent review and the
 | Area | Remaining engineering work |
 | --- | --- |
 | Director and final review | Live independent critic verification, model-directed edit correction, richer speech and sequence evidence, and model selection per job. The current critic uses a separately configured model. One bounded repair of verified dark gaps can return a new draft. |
-| Timeline and render | General transition library and retimed transitions, animated crop/keyframe curves, continuous speed ramps, automatic reframing, LUT and grading presets, HDR tone mapping, proxies, waveform display, and individually cached scene and intermediate renders. Linear fades, piecewise constant speed and per-clip brightness, contrast and saturation are available. |
+| Timeline and render | General transition library and retimed transitions, animated crop/keyframe curves, continuous speed ramps, automatic reframing, LUT and grading presets, HDR tone mapping, waveform display, and individually cached scene and intermediate renders. Linear fades, piecewise constant speed, per-clip brightness, contrast and saturation, and optional editing proxies are available. |
 | Silent footage and FPV | Reliable maneuver recognition on labeled flight footage, more robust visual repeat suppression, continuity-aware sequencing, motion-centered reframing, and advanced beat and phrase synchronization. Across-source checks, keep and reject ranges, and real DJI edit and export are available. |
 | Flight telemetry and stabilization | Embedded DJI gyro decoding, binary Blackbox input, verification with real paired logs, automatic drift, isolated Gyroflow execution, lens and rolling-shutter handling, and animated flight paths. Optional optical stabilization and recorded-value overlays are available. |
 | Speech and Shorts | Speaker and cursor tracking, sentence- and filler-aware cuts, supported language and confidence evidence, representative ASR tests, face-safe animated captions, hook graphics, screen recording layouts and batch variants. |
@@ -19,7 +19,7 @@ This checklist continues from `d054e65`, the supplied independent review and the
 
 ## Upstream integrations still incomplete
 
-- **HyperFrames** and **Remotion** need installed, isolated local composition/render backends and runtime verification.
+- **HyperFrames** has a trusted local export path, a source-backed monitor and scoped object editing. Intra-layer property keyframes, editable Three.js scene graphs and broader effects remain open. **Remotion** still needs an installed, isolated renderer and runtime verification. [HyperFrames Phase 1](hyperframes.md) · [Phase 2 live preview](live-preview.md) · [Phase 3 object editing](object-editing.md)
 - **FFmpeg Skill** needs complete typed CLI/MCP and tool parity. The native compiler includes validated edits, fades, piecewise retiming and basic SDR adjustments. Optical stabilization is a separate local job.
 - **Whisper** needs live inference evidence in the editor and stronger downstream language, confidence, timing and caption workflows.
 - **yt-dlp** needs the authorized network adapter and egress enforcement.
@@ -31,7 +31,7 @@ This checklist continues from `d054e65`, the supplied independent review and the
 
 | Capability | Evidence required |
 | --- | --- |
-| Qwen director and vision | An authorized, configured local gateway and an image-capable checkpoint. Compare the same footage under rules and live model scoring. Record exact sampled windows, edits and failure cases. |
+| Qwen director and vision | [Phase 6](phase6-verification.md) compared rules and live Qwen on approved FPV footage and verified a scoped object correction and exported-frame review. Broader prompts, footage types, and checkpoints remain to be sampled. |
 | AMD export | An authorized Linux host with calibrated AMD assignments. Exercise each lane, lease denial and CPU recovery. Windows AMF requires separate implementation and proof. |
 | ASR | Compatible local faster-whisper and whisper.cpp checkpoints, approved speech footage, and reviewed timestamp and language output. |
 | MLT and OTIO interoperability | The independent review reports success with its installed parser and MLT. The local Windows environment still needs those tools and a real Kdenlive exchange check. |

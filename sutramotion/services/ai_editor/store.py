@@ -147,29 +147,85 @@ class Store:
         return dict(row)
 
     def save(self, project_id: str, actor: dict, expected: int, timeline: Timeline | None, label: str,
-             *, restore: int | None = None) -> dict:
+             *, restore: int | None = None, skill_job: str | None = None, autonomous: bool = False,
+             skill_note: str = "") -> dict:
         with closing(self.queue.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             project = self.project(db, project_id, actor)
             self.expect(project, expected)
             current = self.timeline(db, project_id, expected)
+            if skill_job:
+                row = db.execute("SELECT jobs.state,jobs.payload,editor_job_results.document FROM jobs "
+                                 "JOIN editor_job_results ON editor_job_results.job_id=jobs.id "
+                                 "WHERE jobs.id=? AND jobs.project_id=? AND jobs.kind='editor_skill_run'",
+                                 (skill_job, project_id)).fetchone()
+                if not row or row["state"] != ("running" if autonomous else "completed"):
+                    raise LookupError("Skill draft is unavailable")
+                payload, result = json.loads(row["payload"]), json.loads(row["document"])
+                if payload["actor_id"] != actor["id"]:
+                    raise LookupError("Skill draft is unavailable")
+                self.expect(project, payload["revision"])
+                if db.execute("SELECT 1 FROM editor_skill_decisions WHERE job_id=?", (skill_job,)).fetchone():
+                    raise Conflict("This skill draft already has a decision")
+                technical = result["technical"]
+                if technical["state"] != "passed" or (autonomous and (
+                    payload["request"]["mode"] != "autonomous" or technical["output"] != "verified"
+                )):
+                    raise Conflict("Technical acceptance must pass before applying this draft")
+                timeline = Timeline.model_validate(result["timeline"])
+                label = f"Skill draft · {result['skill']['id']} {result['skill']['version']}"
             if restore is not None:
                 timeline = self.timeline(db, project_id, restore)
             if timeline is None:
                 raise ValueError("Supply a timeline or revision to restore")
             timeline.check_assets(self.assets(db, project_id))
+            self.verify_motion_cues(db, project_id, timeline)
             incoming = {track.id: track for track in timeline.tracks}
             if restore is None:
+                old_transforms = (current.composition or {}).get("transforms", {})
+                new_transforms = (timeline.composition or {}).get("transforms", {})
                 for track in current.tracks:
                     if track.locked:
                         edited = incoming.get(track.id)
                         if edited is None or edited.model_copy(update={"locked": True}) != track:
                             raise Conflict(f"Unlock {track.name} before editing its contents")
+                        if any(old_transforms.get(clip.id) != new_transforms.get(clip.id) for clip in track.clips):
+                            raise Conflict(f"Unlock {track.name} before changing its composition transforms")
+                if current.composition or timeline.composition:
+                    from sutramotion.services.ai_editor.objects import protect_locked
+
+                    protect_locked(current, timeline)
             updated = now()
             db.execute("INSERT INTO editor_revisions VALUES(?,?,?,?,?,?,?)",
                        (project_id, expected + 1, timeline.model_dump_json(), label, actor["id"], updated, restore))
             db.execute("UPDATE editor_projects SET revision=?,updated_at=? WHERE id=?", (expected + 1, updated, project_id))
+            if skill_job:
+                db.execute("INSERT INTO editor_skill_decisions VALUES(?,?,?,?,?,?,?)",
+                           (skill_job, project_id, actor["id"], "accepted", expected + 1, skill_note, updated))
         return self.get(project_id, actor)
+
+    @staticmethod
+    def verify_motion_cues(db, project_id: str, timeline: Timeline) -> None:
+        motion = (timeline.composition or {}).get("motion") or {}
+        for cue in motion.get("cues", []):
+            if cue["provenance"] != "measured":
+                continue
+            kind = "editor_beats" if cue["kind"] == "beat" else "editor_transcribe"
+            row = db.execute(
+                "SELECT jobs.payload, editor_job_results.document FROM jobs JOIN editor_job_results "
+                "ON editor_job_results.job_id=jobs.id WHERE jobs.id=? AND jobs.project_id=? "
+                "AND jobs.kind=? AND jobs.state='completed'", (cue["job_id"], project_id, kind),
+            ).fetchone()
+            if not row or json.loads(row[0]).get("asset_id") != cue["asset_id"]:
+                raise ValueError("Measured cue requires a completed result from this project's source")
+            result = json.loads(row[1])
+            if cue["kind"] == "beat":
+                match = any(event["time_ms"] == cue["source_ms"] for event in result.get("onsets", []))
+            else:
+                match = any(word["start_ms"] == cue["source_ms"] and word["text"].strip() == cue["label"].strip()
+                            for segment in result.get("cues", []) for word in segment.get("words", []))
+            if not match:
+                raise ValueError("Measured cue does not match an onset or word timestamp in the verified result")
 
     @staticmethod
     def expect(project: dict, expected: int) -> None:
@@ -334,6 +390,16 @@ class Store:
         job_kind = "editor_" + kind
         if job_kind not in EDITOR_JOB_KINDS or kind == "ingest":
             raise ValueError("Unknown editor job type")
+        hyperframes = options.get("backend") == "hyperframes"
+        if hyperframes:
+            from sutramotion.services.ai_editor.hyperframes.runtime import (
+                require_runtime,
+            )
+
+            if kind not in {"preview", "render"} or options.get("encoder", "cpu") != "cpu":
+                raise ValueError("HyperFrames supports CPU preview and export jobs")
+        elif "composition" in options:
+            raise ValueError("Composition extensions require the HyperFrames backend")
         with closing(self.queue.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             project = self.project(db, project_id, actor)
@@ -341,10 +407,27 @@ class Store:
             timeline = self.timeline(db, project_id, expected)
             assets = self.assets(db, project_id)
             asset_id = options.get("asset_id")
+            if kind == "object_plan":
+                from sutramotion.services.ai_editor.objects import (
+                    ObjectRequest,
+                    inspect,
+                )
+
+                request = ObjectRequest.model_validate(options["request"])
+                inspect(timeline, request.scope, request.feedback, assets)
+                if any(assets.get(key, {}).get("kind") != "image" for key in request.image_ids):
+                    raise ValueError("The image shelf must contain project-owned still images")
             if kind in {"transcribe", "beats"} and asset_id not in assets:
                 raise ValueError("Select a valid project asset")
             if kind == "stabilize" and assets.get(asset_id, {}).get("kind") != "video":
                 raise ValueError("Select a video asset to stabilize")
+            if kind == "proxy":
+                from sutramotion.services.ai_editor.proxies import SIZES
+
+                if assets.get(asset_id, {}).get("kind") != "video" or options.get("proxy_size") not in SIZES:
+                    raise ValueError("Select a project video and a supported proxy resolution")
+            elif options.get("proxy_size") is not None:
+                raise ValueError("Proxy resolution requires a proxy job")
             source_job = options.get("source_job_id")
             if kind == "review":
                 source = db.execute("SELECT payload,kind,state FROM jobs WHERE id=? AND project_id=?",
@@ -354,7 +437,7 @@ class Store:
                 snapshot = json.loads(source["payload"])
                 if snapshot["revision"] != expected:
                     raise Conflict("Render the current revision before requesting a repair draft")
-                if options.get("repair_gaps") and snapshot.get("backend") == "mlt":
+                if options.get("repair_gaps") and snapshot.get("backend", "ffmpeg") != "ffmpeg":
                     raise ValueError("Render the baseline with FFmpeg before requesting a repair draft")
             elif source_job is not None or options.get("repair_gaps"):
                 raise ValueError("Baseline export and repair settings require a review job")
@@ -400,6 +483,28 @@ class Store:
                 left, right = options.get("start_ms"), options.get("end_ms")
                 if left is None or right is None or not 0 <= left < right <= timeline.duration_ms:
                     raise ValueError("Preview range must fit inside the saved timeline")
+            if hyperframes:
+                from sutramotion.services.ai_editor.hyperframes.composition import (
+                    Extension,
+                    compile_project,
+                )
+
+                extension = Extension.model_validate(options.get("composition", timeline.composition or {}))
+                if timeline.composition is not None and extension != Extension.model_validate(timeline.composition):
+                    raise ValueError("Save composition changes as a new revision before rendering")
+                compile_project(timeline, assets, extension, project_id=project_id, revision=expected,
+                                preview=kind == "preview", start_ms=options.get("start_ms"),
+                                end_ms=options.get("end_ms"), max_bytes=32 * 1024**2)
+                runtime = require_runtime(self.root)
+                options = {**options, "composition": extension.model_dump(mode="json"),
+                           "renderer_image": runtime["image"]}
+            elif kind in {"render", "preview"} and timeline.composition:
+                from sutramotion.services.ai_editor.hyperframes.composition import (
+                    Extension,
+                )
+
+                if Extension.model_validate(timeline.composition) != Extension():
+                    raise ValueError("Select HyperFrames to render this revision's composition graphics and styles")
             job_id = self.queue.enqueue(project_id, [], {**options, "revision": expected}, kind=job_kind, transaction=db)
         return self.job(project_id, actor, job_id)
 

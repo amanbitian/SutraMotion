@@ -13,7 +13,8 @@ from sutramotion.models.storyboard import Storyboard
 
 
 def request_structured(provider, messages: list[dict], schema: type, *, timeout: int = 180, max_tokens: int | None = None,
-                       schema_document: dict | None = None, role: str = "writer") -> str:
+                       schema_document: dict | None = None, role: str = "writer", include_load_grace: bool = True,
+                       metrics: dict | None = None) -> str:
     model = gateway_provider(provider).model
     body = {
         "model": model, "messages": messages, "temperature": 0.4,
@@ -25,7 +26,11 @@ def request_structured(provider, messages: list[dict], schema: type, *, timeout:
     }
     if max_tokens is not None:
         body["max_tokens"] = max_tokens
-    result = completion(body, timeout=timeout, role=role)
+    result = completion(body, timeout=timeout, role=role, **({} if include_load_grace else {"include_load_grace": False}))
+    usage = result.get("usage")
+    if metrics is not None and isinstance(usage, dict):
+        metrics.update({key: usage[key] for key in ("prompt_tokens", "completion_tokens")
+                        if isinstance(usage.get(key), int) and usage[key] >= 0})
     try:
         candidate = result["choices"][0]["message"]["content"]
         if not isinstance(candidate, str):
