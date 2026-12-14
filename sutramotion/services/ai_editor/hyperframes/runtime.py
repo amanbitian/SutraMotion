@@ -66,7 +66,7 @@ def _fingerprint() -> str:
 
     return stable_hash([file_sha256(ASSETS / name) for name in (
         "composition.py", "runtime.py", "runner.mjs", "Dockerfile", "package-lock.json",
-    )] + [file_sha256(MOTION_SCRIPT), file_sha256(ASSETS.parent / "motion.py"),
+    )] + [file_sha256(MOTION_SCRIPT), file_sha256(ASSETS.parent / "hud_cleanup.py"), file_sha256(ASSETS.parent / "motion.py"),
           file_sha256(ASSETS.parent / "motion_components.py")])
 
 

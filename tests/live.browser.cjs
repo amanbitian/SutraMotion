@@ -72,10 +72,11 @@ async function setup(browser, comparison = false, profile = null) {
     }
     project.timeline.markers ||= [];
     const assetId = project.timeline.tracks[0].clips[0].asset_id;
-    const sources = {name: 'Fixture video', kind: 'video', available: true, audio_streams: comparison ? 1 : 0, proxies: [540]};
+    const sources = {name: 'Fixture video', kind: 'video', available: true, width: 640, height: 360,
+        audio_streams: comparison ? 1 : 0, proxies: [540]};
     project.assets = [{id: assetId, ...sources, duration_ms: 2000}];
     const routeBase = `${base}/${project.id}`;
-    const results = {requests: [], errors: [], missing: false, forceConflict: false, jobPosts: 0};
+    const results = {requests: [], errors: [], missing: false, forceConflict: false, jobPosts: 0, revisions: []};
     page.on('pageerror', error => results.errors.push(error.message));
     await page.route('**/*', async route => {
         const url = new URL(route.request().url());
@@ -108,6 +109,7 @@ async function setup(browser, comparison = false, profile = null) {
             }
             const data = route.request().postDataJSON();
             assert.equal(data.expected_revision, project.revision);
+            results.revisions.push(data.timeline);
             project.timeline = data.timeline;
             project.revision++;
             return route.fulfill({json: project, status: 201});
@@ -145,6 +147,27 @@ async function seek(page, ms) {
         el.dispatchEvent(new Event('input', {bubbles: true}));
     }, ms);
 }
+
+test('FPV HUD cleanup defaults to keeping telemetry and can be enabled and cleared', async t => {
+    const browser = await launch();
+    t.after(() => browser.close());
+    const {page, results} = await setup(browser);
+    await page.locator('[data-item=first]').click();
+    const setting = page.getByLabel('FPV HUD cleanup');
+    const save = page.getByRole('button', {name: 'Save clip', exact: true});
+    assert.equal(await setting.inputValue(), '');
+    await setting.selectOption('dji-right');
+    await save.click();
+    await page.getByText('Revision 2', {exact: true}).waitFor();
+    assert.equal(results.revisions[0].tracks[0].clips[0].hud_cleanup, 'dji-right');
+    assert.equal(await setting.inputValue(), 'dji-right');
+    await setting.selectOption('');
+    await save.click();
+    await page.getByText('Revision 3', {exact: true}).waitFor();
+    assert.equal(results.revisions[1].tracks[0].clips[0].hud_cleanup, null);
+    assert.equal(await setting.inputValue(), '');
+    assert.deepEqual(results.errors, []);
+});
 
 async function readyFrame(page, frame, sourceTime = null) {
     await page.waitForFunction(({frame, sourceTime}) => {

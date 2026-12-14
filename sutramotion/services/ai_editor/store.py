@@ -172,6 +172,11 @@ class Store:
                     payload["request"]["mode"] != "autonomous" or technical["output"] != "verified"
                 )):
                     raise Conflict("Technical acceptance must pass before applying this draft")
+                if autonomous and payload["request"].get("use_critic"):
+                    from sutramotion.services.ai_editor.critic import autonomous_hold
+
+                    if hold := autonomous_hold(result["editorial"].get("visual_review", {})):
+                        raise Conflict(hold)
                 timeline = Timeline.model_validate(result["timeline"])
                 label = f"Skill draft · {result['skill']['id']} {result['skill']['version']}"
             if restore is not None:
@@ -468,9 +473,17 @@ class Store:
                 if pinned > options.get("target_ms", 30_000):
                     raise ValueError("Kept ranges exceed the output duration budget")
             music_id = options.get("music_asset_id")
-            if music_id is not None and (kind != "plan" or options.get("mode") != "rules"
-                                         or assets.get(music_id, {}).get("kind") != "audio"):
-                raise ValueError("Choose an imported audio source for a rules highlight plan")
+            if music_id is not None and (kind != "plan" or options.get("mode") not in {"rules", "model"}
+                                         or timeline.duration_ms or assets.get(music_id, {}).get("kind") != "audio"):
+                raise ValueError("Choose an imported audio source for a new highlight plan on a blank timeline")
+            if options.get("plan_profile") is not None:
+                from sutramotion.services.ai_editor.timeline import Profile
+
+                if kind != "plan" or timeline.duration_ms:
+                    raise ValueError("A plan output profile requires a blank timeline")
+                Profile.model_validate(options["plan_profile"])
+            if options.get("planner_model") is not None and (kind != "plan" or options.get("mode") != "model"):
+                raise ValueError("A planner model requires a local-model edit plan")
             if options.get("encoder") == "vaapi" and (kind != "render" or options.get("backend") != "ffmpeg"):
                 raise ValueError("VAAPI is available for final FFmpeg renders")
             if options.get("gpu_lane", "auto") != "auto" and options.get("encoder") != "vaapi":

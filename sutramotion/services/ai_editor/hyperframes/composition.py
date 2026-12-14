@@ -12,6 +12,7 @@ from typing import Annotated, Literal
 from pydantic import Field, StringConstraints, model_serializer, model_validator
 
 from sutramotion.services.ai_editor import media
+from sutramotion.services.ai_editor.hud_cleanup import hud_filters
 from sutramotion.services.ai_editor.motion import Motion
 from sutramotion.services.ai_editor.motion_components import Component, svg
 from sutramotion.services.ai_editor.render import compile_graph, seconds
@@ -308,6 +309,13 @@ def compile_project(timeline: Timeline, assets: dict, extension: Extension, *, p
                             f"fps={fps}:start_time=0:round=up,"
                             f"tpad=stop_mode=clone:stop_duration={time(end-start)},"
                             "pad=ceil(iw/2)*2:ceil(ih/2)*2")
+                if clip.hud_cleanup:
+                    if browser:
+                        message = "FPV HUD cleanup appears in rendered previews and exports. Live uses source footage."
+                        if message not in warnings:
+                            warnings.append(message)
+                    else:
+                        resample = ",".join([*hud_filters(clip.hud_cleanup, asset["width"], asset["height"]), resample])
                 command += ["-vf", resample, "-frames:v", str(end - start), "-c:v", "libx264",
                             "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-threads", "2"]
             if not browser:

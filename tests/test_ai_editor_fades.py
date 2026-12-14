@@ -1,3 +1,5 @@
+import os
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -5,6 +7,10 @@ import pytest
 import soundfile as sf
 
 from sutramotion.media.ffmpeg import _binary, run_ffmpeg
+from sutramotion.services.ai_editor.hyperframes.composition import (
+    Extension,
+    compile_project,
+)
 from sutramotion.services.ai_editor.media import inspect, sha256
 from sutramotion.services.ai_editor.operations import Grade, apply
 from sutramotion.services.ai_editor.render import render
@@ -62,6 +68,81 @@ def test_fade_bounds_are_output_time_and_backwards_compatible():
         Clip(**args, fade_in_ms=250, fade_out_ms=251)
     with pytest.raises(ValueError):
         Clip(**args, fade_in_ms=1.5)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("backend", [
+    "ffmpeg",
+    pytest.param("hyperframes", marks=[
+        pytest.mark.provider,
+        pytest.mark.skipif(os.environ.get("SUTRAMOTION_TEST_HYPERFRAMES") != "1",
+                           reason="Requires the verified local HyperFrames image"),
+    ]),
+])
+def test_fpv_hud_cleanup_preserves_original_until_enabled(tmp_path, backend):
+    original = tmp_path / "dvr.mp4"
+    run_ffmpeg(["-f", "lavfi", "-i", "color=0x294f62:s=640x360:r=30:d=1",
+                "-vf", ("drawbox=x=353:y=168:w=14:h=8:color=white:t=fill,"
+                        "drawbox=x=72:y=250:w=14:h=8:color=white:t=fill"),
+                "-c:v", "libx264", "-threads", "2", str(original)], timeout=20)
+    assets = {"dvr": {**inspect(original), "id": "dvr", "sha256": sha256(original), "extension": ".mp4"}}
+    clip = Clip(id="flight", asset_id="dvr", start_ms=0, source_out_ms=1000)
+    assert "hud_cleanup" not in clip.model_dump()
+    timeline = Timeline(profile=Profile(width=640, height=360, fps=30), tracks=[
+        Track(id="video", name="Flight", kind="video", clips=[clip]),
+    ])
+    enabled = timeline.model_dump()
+    enabled["tracks"][0]["clips"][0]["hud_cleanup"] = "dji-right"
+    processed = Timeline.model_validate(enabled)
+    plain_path = tmp_path / "original-hud.mp4"
+    clean_path = tmp_path / "cleaned-hud.mp4"
+    render_clip = render
+    render_options = {"preview": False}
+    if backend == "hyperframes":
+        from sutramotion.services.ai_editor.hyperframes import runtime
+
+        runtime.smoke_test(tmp_path)
+        render_clip = runtime.render
+        render_options.update(root=tmp_path, project_id="flight", revision=1)
+    for revision, path in ((timeline, plain_path), (processed, clean_path)):
+        assert render_clip(revision, assets, lambda _: original, path, tmp_path / "cache",
+                           **render_options)["full_decode"]
+
+    def pixel(path, x, y):
+        raw = subprocess.check_output([_binary("ffmpeg"), "-v", "error", "-i", str(path),
+                                       "-vf", f"crop=2:2:{x}:{y},format=gray", "-frames:v", "1",
+                                       "-threads", "1", "-f", "rawvideo", "pipe:1"], timeout=15)
+        return max(raw)
+
+    assert pixel(plain_path, 358, 170) > 220
+    assert pixel(clean_path, 358, 170) < 125
+    assert pixel(clean_path, 76, 252) == pytest.approx(pixel(plain_path, 76, 252), abs=10)
+    options = {"project_id": "flight", "revision": 1, "preview": False,
+               "start_ms": None, "end_ms": None, "max_bytes": 1024**2}
+    export = compile_project(processed, assets, Extension(), **options)
+    assert "delogo=" in str(export.plan["prepare"])
+    browser = compile_project(processed, assets, Extension(), browser=True, **options)
+    assert any("FPV HUD cleanup" in warning for warning in browser.document["warnings"])
+
+
+@pytest.mark.slow
+def test_contiguous_cuts_do_not_flash_background_between_frames(tmp_path, media_sources):
+    sources, assets = media_sources
+    timeline = Timeline(profile=Profile(width=160, height=160, fps=60), tracks=[
+        Track(id="video", kind="video", name="Flight", clips=[
+            Clip(id="first", asset_id="red", start_ms=0, source_out_ms=1866, gain=0),
+            Clip(id="second", asset_id="blue", start_ms=1866, source_out_ms=1884, gain=0),
+            Clip(id="third", asset_id="red", start_ms=3750, source_out_ms=1000, gain=0),
+        ]),
+    ])
+    output = tmp_path / "contiguous.mp4"
+    render(timeline, assets, lambda item: sources[item["id"]], output, tmp_path / "cache", preview=False)
+    pixels = subprocess.check_output([
+        _binary("ffmpeg"), "-v", "error", "-i", str(output), "-vf", "scale=2:2,format=gray",
+        "-threads", "1", "-f", "rawvideo", "pipe:1",
+    ], timeout=15)
+    assert len(pixels) == 285 * 4
+    assert min(pixels) >= 18
 
 
 @pytest.mark.slow

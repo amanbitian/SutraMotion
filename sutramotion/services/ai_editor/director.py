@@ -13,6 +13,8 @@ from uuid import uuid4
 
 from pydantic import Field, ValidationError
 
+from sutramotion.gpu.gateway import provider as local_provider
+from sutramotion.models.project import ProviderRef
 from sutramotion.services.ai_editor.operations import (
     AddClip,
     AddTrack,
@@ -80,9 +82,21 @@ def _plan_edits(proposal: Proposal, timeline: Timeline, *, selected: str | None,
     return edits
 
 
+def _music_layout(timeline: Timeline) -> tuple[list[tuple[int, int]], list[Track]]:
+    picture = sorted((clip.start_ms, clip.end_ms) for track in timeline.tracks
+                     if track.kind == "video" and not track.muted for clip in track.clips)
+    return picture, [track for track in timeline.tracks if track.kind == "audio"]
+
+
 def model_plan(timeline: Timeline, assets: dict, brief: str, *, depth: str, selected: str | None,
-               evidence: dict | None = None, seed: Timeline | None = None) -> dict:
+               evidence: dict | None = None, seed: Timeline | None = None,
+               planner_model: str | None = None, preserve_music_timing: bool = False) -> dict:
     current = seed or timeline
+    provider = local_provider(ProviderRef(name="dual_gpu", model=planner_model) if planner_model else None)
+    music_layout = _music_layout(current) if preserve_music_timing else None
+    if music_layout is not None:
+        brief += (" The soundtrack and picture timing are set. Preserve the exact start and end of every picture slot "
+                  "and leave all audio tracks unchanged. You may improve source selection, color, or framing within the slots.")
     editable = [clip for track in current.tracks if not track.locked for clip in track.clips
                 if selected is None or clip.id == selected]
     if selected is not None and not editable:
@@ -111,7 +125,7 @@ def model_plan(timeline: Timeline, assets: dict, brief: str, *, depth: str, sele
     executed, rejected, summary, completion = [], 0, "", "round_limit"
     for _ in range(rounds):
         try:
-            raw = request_structured(None, messages, Proposal, timeout=35, max_tokens=tokens, role="editor-director")
+            raw = request_structured(provider, messages, Proposal, timeout=35, max_tokens=tokens, role="editor-director")
         except RuntimeError:
             if not executed:
                 raise
@@ -123,7 +137,10 @@ def model_plan(timeline: Timeline, assets: dict, brief: str, *, depth: str, sele
             if len(executed) + len(edits) > 24:
                 raise ValueError("Director reached the 24-operation limit")
             before = current
-            current = apply_edits(current, assets, edits)
+            candidate = apply_edits(current, assets, edits)
+            if music_layout is not None and _music_layout(candidate) != music_layout:
+                raise ValueError("Keep the soundtrack and the exact start and end of every picture slot.")
+            current = candidate
             executed.extend(edit.op for edit in edits)
             summary = proposal.summary
             if proposal.next_step == "complete":
@@ -133,12 +150,14 @@ def model_plan(timeline: Timeline, assets: dict, brief: str, *, depth: str, sele
                              "changed_clip_ids": _changed_clips(before, current), "timeline": _snapshot(current, selected)})})
         except (ValidationError, ValueError):
             rejected += 1
+            timing = " Preserve all picture slot times and audio tracks." if music_layout is not None else ""
             messages.append({"role": "user", "content": "The working copy is unchanged. The last edit step violated its schema, "
-                             "project scope, track locks, selection or timing. Retry using the supplied IDs and bounds."})
+                             "project scope, track locks, selection or timing. Retry using the supplied IDs and bounds." + timing})
     if not summary:
         raise ValueError("The model did not produce a validated, in-scope edit proposal")
     return {"timeline": current.model_dump(), "summary": summary, "mode": "model", "operations": executed, "director_status": completion,
-            "rejected_steps": rejected, "changed_clip_ids": _changed_clips(timeline, current), "model_input": model_input}
+            "rejected_steps": rejected, "changed_clip_ids": _changed_clips(timeline, current), "model_input": model_input,
+            "planner_model": provider.model}
 
 
 def object_plan(timeline: Timeline, assets: dict, request, *, project_id: str, revision: int) -> dict:

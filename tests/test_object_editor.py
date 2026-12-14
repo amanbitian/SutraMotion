@@ -96,6 +96,106 @@ def test_acceptance_edits_preserve_unrelated_objects_and_undo(studio, tmp_path):
     assert client.get(url).json()["timeline"] == before
 
 
+def test_duplicate_animated_title_and_retime_copy(studio, tmp_path):  # noqa: F811
+    client, store = studio
+    url, timeline, _, _, _ = fixture(client, store, tmp_path)
+    composition = timeline["composition"]
+    composition["objects"] = {"title": {"animation_delay_ms": 80}}
+    composition["motion"] = {
+        "tracks": [{"target": "title", "property": "opacity", "keys": [
+            {"time_ms": 0, "value": .2, "ease": "bezier", "bezier": [.2, .4, .6, .8]},
+            {"time_ms": 600, "value": 1},
+        ]}],
+        "effects": {"title": {"shadow": True}},
+    }
+    before = save(client, url, timeline, 1)["timeline"]
+    edits = [op("duplicate_object", "title", "titleCopy"), op("shift_object_timing", "titleCopy", 480)]
+    scope = {"kind": "selection", "ids": ["title"]}
+    preview = patch(client, url, edits, revision=2, scope=scope)
+    assert preview.status_code == 200, preview.text
+    projection = preview.json()["projection"]
+    assert layers(projection)["titleCopy"]["frames"] == [12, 27]
+    motion = projection["motion"]
+    original, copied = motion["tracks"]
+    assert copied == {**original, "target": "titleCopy", "keys": [
+        {**key, "time_ms": key["time_ms"] + 480} for key in original["keys"]
+    ]}
+    assert motion["effects"]["titleCopy"] == motion["effects"]["title"]
+    assert client.get(url).json()["timeline"] == before
+
+    committed = patch(client, url, edits, revision=2, action="commit_revision", scope=scope)
+    assert committed.status_code == 200, committed.text
+    after = client.get(url).json()["timeline"]
+    assert after["composition"]["motion"] == motion
+    assert after["composition"]["objects"]["titleCopy"] == before["composition"]["objects"]["title"]
+    assert client.post(url + "/restore", json={"expected_revision": 3, "revision": 2}).status_code == 201
+    assert client.get(url).json()["timeline"] == before
+    assert client.post(url + "/restore", json={"expected_revision": 4, "revision": 3}).status_code == 201
+    assert client.get(url).json()["timeline"] == after
+
+
+def test_shift_group_and_child_with_absolute_animation_times(studio, tmp_path):  # noqa: F811
+    client, store = studio
+    url, timeline, _, _, _ = fixture(client, store, tmp_path)
+    composition = timeline["composition"]
+    group = composition["overlays"][1]
+    group["children"].append({
+        "id": "words", "kind": "component", "start_ms": 80, "end_ms": 640,
+        "component": {"template": "word-reveal", "words": [
+            {"text": "One", "time_ms": 1120}, {"text": "Two", "time_ms": 1280},
+        ]},
+    })
+    composition["motion"] = {
+        "tracks": [{"target": target, "property": prop, "keys": [{"time_ms": time, "value": .5}]}
+                   for target, prop, time in [("diagram", "opacity", 1800), ("node", "x", 1720),
+                                               ("words", "opacity", 1120), ("__camera", "x", 1200)]],
+        "effects": {"node": {"shadow": True}},
+        "cues": [{"id": "anchor", "kind": "event", "label": "Beat", "time_ms": 1200}],
+    }
+    before = save(client, url, timeline, 1)["timeline"]
+    edits = [op("shift_object_timing", "diagram", -400), op("shift_object_timing", "words", 80)]
+    scope = {"kind": "selection", "ids": ["diagram", "words"]}
+    response = patch(client, url, edits, revision=2, action="commit_revision", scope=scope)
+    assert response.status_code == 200, response.text
+    after = client.get(url).json()["timeline"]["composition"]
+    moved = after["overlays"][1]
+    word_layer = moved["children"][-1]
+    assert (moved["start_ms"], moved["end_ms"]) == (600, 1400)
+    assert moved["children"][:-1] == before["composition"]["overlays"][1]["children"][:-1]
+    assert (word_layer["start_ms"], word_layer["end_ms"]) == (160, 720)
+    assert [word["time_ms"] for word in word_layer["component"]["words"]] == [800, 960]
+    assert [track["keys"][0]["time_ms"] for track in after["motion"]["tracks"]] == [1400, 1320, 800, 1200]
+    assert after["motion"]["cues"] == before["composition"]["motion"]["cues"]
+
+    for target, amount in [("diagram", 440), ("diagram", -640), ("words", 120)]:
+        invalid = patch(client, url, [op("shift_object_timing", target, amount)], revision=3,
+                        action="commit_revision", scope=scope)
+        assert invalid.status_code == 422, invalid.text
+    current = client.get(url).json()
+    assert current["revision"] == 3
+    assert current["timeline"]["composition"] == after
+
+    duplicate = [op("duplicate_object", "diagram", "diagramCopy")]
+    preview = patch(client, url, duplicate, revision=3, scope=scope)
+    assert preview.status_code == 200, preview.text
+    projection = preview.json()["projection"]
+    children = [layer for layer in projection["upsert"] if layer.get("parent_id") == "diagramCopy"]
+    copied_ids = {child["id"]: layer["id"] for child, layer in zip(moved["children"], children, strict=True)}
+    assert len(set(copied_ids.values()) - copied_ids.keys()) == len(moved["children"])
+    assert projection["motion"]["effects"][copied_ids["node"]] == after["motion"]["effects"]["node"]
+    committed = patch(client, url, duplicate, revision=3, action="commit_revision", scope=scope)
+    assert committed.status_code == 200, committed.text
+    composition = client.get(url).json()["timeline"]["composition"]
+    group_copy = composition["overlays"][-1]
+    assert group_copy == {**moved, "id": "diagramCopy", "children": [
+        {**child, "id": copied_ids[child["id"]]} for child in moved["children"]
+    ]}
+    expected_tracks = [{**track, "target": target} for track, target in zip(
+        after["motion"]["tracks"], ["diagramCopy", copied_ids["node"], copied_ids["words"]]
+    )]
+    assert composition["motion"]["tracks"] == after["motion"]["tracks"] + expected_tracks
+
+
 def test_scopes_locks_groups_stale_and_overlap(studio, tmp_path):  # noqa: F811
     client, store = studio
     url, _, _, _, _ = fixture(client, store, tmp_path)

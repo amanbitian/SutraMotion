@@ -27,13 +27,19 @@ def test_script_only_and_scoped_model_request(studio, footage, monkeypatch):  # 
         assert len(scope["style_instructions"]) <= 3 and scope["approved_preferences"] == []
         assert [item["id"] for item in scope["sources"]] == assets
         options["metrics"]["prompt_tokens"] = 123
-        return schema(order=assets[::-1], rationale="Mock verified the input scope.").model_dump_json()
+        return schema(order=assets if scope["brief"] else assets[::-1], rationale="Mock model order.").model_dump_json()
 
     monkeypatch.setattr(drafting, "request_structured", structured)
     result = request_run(client, store, url, "minimal-editorial", asset_ids=assets, use_model=True)
     planning = next(item["evidence"] for item in result["result"]["evidence"] if item["stage"].startswith("Plan"))
     assert planning["model"]["prompt_tokens"] == 123 and planning["model"]["milliseconds"] >= 0
     assert [item[0] for item in planning["shots"]] == assets[::-1]
+
+    brief = f"Opening shot ID: {assets[1]}. Following shot ID: {assets[0]}. Use both in exactly that order."
+    explicit = request_run(client, store, url, "minimal-editorial", asset_ids=assets, brief=brief, use_model=True)
+    planning = next(item["evidence"] for item in explicit["result"]["evidence"] if item["stage"].startswith("Plan"))
+    assert [item[0] for item in planning["shots"]] == assets[::-1]
+    assert planning["model"]["order_source"] == "explicit-brief"
 
     exact_cut = [{"asset_id": assets[1], "in_ms": 350, "out_ms": 2150}]
     manual = request_run(client, store, url, "minimal-editorial", mode="manual", manual_cuts=exact_cut)
@@ -89,6 +95,36 @@ def test_visual_review_checks_real_frames_with_a_simulated_provider(tmp_path, fo
     unavailable = critic.review(footage[0], tmp_path, {"duration_ms": 2600})
     assert unavailable["state"] == "unavailable" and "image request" in unavailable["reason"]
     assert "image projector" in unavailable["detail"] and len(unavailable["sample_frames"]) == 3
+
+
+@pytest.mark.parametrize("confidence", [None, .90, .60], ids=["unavailable", "flagged", "passes"])
+def test_autonomous_skill_requires_requested_visual_review(studio, footage, monkeypatch, confidence):  # noqa: F811
+    client, store = studio
+    _, url = create(client)
+    asset = upload(client, store, url, footage[0])
+    review = {"state": "unavailable"} if confidence is None else {"state": "reviewed", "findings": [
+        {"frame_id": "frame-1", "category": "text_legibility", "note": "Text is hard to read.",
+         "confidence": confidence, "output_ms": 200},
+    ]}
+    monkeypatch.setattr(critic, "review", lambda *args, **kwargs: review)
+
+    result = request_run(client, store, url, "fpv-freestyle", asset_ids=[asset], mode="autonomous",
+                         proof=True, use_critic=True, target_ms=2500)
+    assert result["result"]["technical"]["output"] == "verified", result["result"]["technical"]
+    editorial = result["result"]["editorial"]
+    assert editorial["visual_review"] == review
+    if confidence == .60:
+        assert "autonomous_hold" not in editorial
+        assert result["decision"]["action"] == "accepted"
+        assert client.get(url).json()["revision"] == 1
+    else:
+        assert editorial["autonomous_hold"]
+        assert result["decision"] is None and client.get(url).json()["revision"] == 0
+        assert client.get(f"{url}/skill-runs/{result['id']}/proof").status_code == 200
+        accepted = client.post(f"{url}/skill-runs/{result['id']}/decision",
+                               json={"action": "accept", "expected_revision": 0})
+        assert accepted.status_code == 200, accepted.text
+        assert accepted.json()["revision"] == 1
 
 
 def test_reviewed_upgrade_rollback_and_builder_preview(studio, footage):  # noqa: F811

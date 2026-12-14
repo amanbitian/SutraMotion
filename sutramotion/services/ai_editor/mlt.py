@@ -52,7 +52,7 @@ def _tracks(timeline: Timeline, assets: dict[str, dict]) -> list[Track]:
         for clip in track.clips:
             asset = assets[clip.asset_id]
             if (clip.speed != 1 or clip.crop or clip.fit != "contain" or clip.opacity != 1 or clip.gain != 1
-                    or clip.fade_in_ms or clip.fade_out_ms or clip.grade
+                    or clip.fade_in_ms or clip.fade_out_ms or clip.grade or clip.hud_cleanup
                     or clip.audio_stream or asset["kind"] == "image" or asset.get("rotation")
                     or asset.get("color_transfer") in {"smpte2084", "arib-std-b67"}):
                 raise ValueError(f"Clip {clip.id} requires FFmpeg for its asset layout or effects")

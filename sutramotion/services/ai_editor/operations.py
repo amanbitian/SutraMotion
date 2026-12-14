@@ -284,7 +284,8 @@ def apply(timeline: Timeline, assets: dict[str, dict], edits: list[Edit]) -> Tim
             elif isinstance(edit, Move):
                 target = track_by_id(edit.track_id) if edit.track_id else track
                 track.clips.remove(clip)
-                target.clips.append(clip.model_copy(update={"start_ms": edit.start_ms}))
+                target.clips.append(clip.model_copy(update={"start_ms": edit.start_ms,
+                                                           "hud_cleanup": clip.hud_cleanup if target.kind == "video" else None}))
             elif isinstance(edit, Remove):
                 track.clips.remove(clip)
             elif isinstance(edit, RippleTrim):

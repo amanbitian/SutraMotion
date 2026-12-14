@@ -24,7 +24,7 @@ from sutramotion.services.ai_editor.objects import (
 )
 from sutramotion.services.ai_editor.operations import Edit
 from sutramotion.services.ai_editor.store import CHUNK_BYTES, Conflict, Store
-from sutramotion.services.ai_editor.timeline import ID, Clock, Strict, Timeline, Track
+from sutramotion.services.ai_editor.timeline import ID, Clock, Profile, Strict, Timeline, Track
 
 router = APIRouter(prefix="/api/ai-editor")
 producer = require_role("producer")
@@ -111,6 +111,8 @@ class QueueJob(Expected):
     asset_id: ID | None = None
     asset_ids: list[ID] = Field(default_factory=list, max_length=4)
     music_asset_id: ID | None = None
+    plan_profile: Profile | None = None
+    planner_model: str | None = Field(default=None, min_length=1, max_length=200)
     source_ranges: dict[ID, FlightRanges] = Field(default_factory=dict, max_length=4)
     clip_id: ID | None = None
     brief: str | None = Field(default=None, max_length=2500)

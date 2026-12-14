@@ -32,6 +32,14 @@ def configured_model() -> str:
     return os.environ.get("SUTRAMOTION_EDITOR_REVIEW_MODEL", "").strip()
 
 
+def autonomous_hold(review_result: dict) -> str | None:
+    if review_result.get("state") != "reviewed":
+        return "The requested visual review could not finish. Review the draft before applying it."
+    if any(finding["confidence"] >= .85 for finding in review_result["findings"]):
+        return "Visual review flagged a high-confidence issue. Review the draft before applying it."
+    return None
+
+
 def review(path: Path, directory: Path, manifest: dict, *, brief: str = "") -> dict:
     model = configured_model()
     if not model:

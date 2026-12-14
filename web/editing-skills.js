@@ -254,6 +254,7 @@ export function editingSkills({request, project, capabilities, refresh, livePrev
         q('#exec-skill-result').innerHTML = `
             <h3>${escape(result.skill.id)} · ${escape(result.skill.version)}</h3>
             <p>Technical ${escape(checks.state)} · output ${escape(checks.output)} · review ${escape(editorial.state)}</p>
+            ${editorial.autonomous_hold && !draft.decision ? `<p>${escape(editorial.autonomous_hold)}</p>` : ''}
             ${draft.decision ? `<p>${escape(draft.decision.action)} · Revision ${draft.decision.revision}</p>` : ''}
             ${result.proof ? `<a class="btn edit-button" href="${path(`/skill-runs/${draft.id}/proof`)}" target="_blank" rel="noopener">Watch verification MP4</a>` : ''}
             <details><summary>Technical checks</summary><pre>${escape(JSON.stringify(checks.checks, null, 2))}</pre></details>

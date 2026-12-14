@@ -21,6 +21,8 @@ Local Studio opens without sign-in or consent forms. Changes to those workflows 
 
 Open **AI Video Editor** to import local video, audio and stills, assemble a multitrack cut, add captions, review previews and export a draft MP4. Silent and FPV footage can use motion-based highlight proposals, optical stabilization and verified gap repair. The existing local worker processes editor jobs alongside production jobs. See [setup](docs/ai-editor/setup.md), [DJI and FPV workflow](docs/ai-editor/fpv-workflow.md) and [verification](docs/ai-editor/verification.md).
 
+See the [Local video run history](run_history.md) for prompts, model settings, shot plans, exports, and verification from the footage comparisons.
+
 ## Animated explainers
 
 In **Explainers**, enter a topic or editing direction, choose a style and formats, and create a draft. SutraMotion writes the storyboard with a local model, times the motion to narration, and queues a video. Preview the draft in the studio. To change a section, choose its scene and describe the edit. A scene preview renders just that section. A full rebuild reuses cached visuals and narration for unchanged scenes.

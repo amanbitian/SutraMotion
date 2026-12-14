@@ -30,6 +30,7 @@ export function compositionPlayer({request, projectPath, getTime, onTime, getSce
     const status = get('live-status');
     const layers = new Map();
     const nodes = new Map();
+    let orderedLayers = [], mediaLayers = [];
     let documentState, savedDraftBase, signal, projectId, frameRequest, lastTick, context, playing = false, active = false;
     let motionState;
     let lastReported, displayed = [0, 0], notice = '', updated = 0, rawTime = 0, activation = 0;
@@ -63,6 +64,8 @@ export function compositionPlayer({request, projectPath, getTime, onTime, getSce
         for (const node of nodes.values()) release(node);
         nodes.clear();
         layers.clear();
+        orderedLayers = [];
+        mediaLayers = [];
         documentState = null;
         savedDraftBase = null;
         if (context) context.close().catch(() => {});
@@ -231,11 +234,12 @@ export function compositionPlayer({request, projectPath, getTime, onTime, getSce
         const issues = new Set(documentState.warnings);
         const wanted = new Set();
         const running = [];
-        const ordered = [...layers.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-        const activeMedia = ordered.filter(layer => mediaLayer(layer) && documentState.assets[layer.asset_id]?.available &&
-            layer.frames[0] <= frame && frame < layer.frames[1]).length;
+        let activeMedia = 0;
+        for (const layer of mediaLayers) {
+            if (layer.frames[0] <= frame && frame < layer.frames[1] && ++activeMedia === MEDIA_LIMIT) break;
+        }
         let waiting = false, mediaCount = 0, warmed = false, usingProxy = null, dropped = 0;
-        for (const layer of ordered) {
+        for (const layer of orderedLayers) {
             const [first, last] = layer.frames;
             const visible = first <= frame && frame < last;
             const media = mediaLayer(layer);
@@ -395,10 +399,7 @@ export function compositionPlayer({request, projectPath, getTime, onTime, getSce
                 if (next.base_revision !== (base ?? null)) throw new Error('Live preview patch does not match its local revision.');
                 for (const id of next.remove) layers.delete(id);
                 for (const layer of next.upsert) layers.set(layer.id, layer);
-                documentState = next;
-                motionState = MotionEvaluator.compile(next.motion);
-                stage.style.backgroundColor = next.background;
-                fit();
+                setProjection(next);
                 notice = '';
                 get('live-reload').hidden = true;
                 if (Number(get('live-out').value) === 0) get('live-out').value = (next.duration_ms / 1000).toFixed(3);
@@ -417,6 +418,15 @@ export function compositionPlayer({request, projectPath, getTime, onTime, getSce
         return controller.pending;
     }
 
+    function setProjection(next) {
+        documentState = next;
+        orderedLayers = [...layers.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        mediaLayers = orderedLayers.filter(layer => mediaLayer(layer) && next.assets[layer.asset_id]?.available);
+        motionState = MotionEvaluator.compile(next.motion);
+        stage.style.backgroundColor = next.background;
+        fit();
+    }
+
     function replaceProjection(next) {
         const before = new Map(layers);
         layers.clear();
@@ -424,10 +434,7 @@ export function compositionPlayer({request, projectPath, getTime, onTime, getSce
             const prior = before.get(layer.id);
             layers.set(layer.id, prior && JSON.stringify(prior) === JSON.stringify(layer) ? prior : layer);
         }
-        documentState = next;
-        motionState = MotionEvaluator.compile(next.motion);
-        stage.style.backgroundColor = next.background;
-        fit();
+        setProjection(next);
         seek(getTime());
     }
 

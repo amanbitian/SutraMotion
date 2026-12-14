@@ -130,7 +130,7 @@ def _motion_reports(store: Store, job_id: str, sources: list[str], assets: dict,
 
 def _edit_job(store: Store, job_id: str, timeline, assets: dict, payload: dict, *, plan: bool) -> dict:
     from sutramotion.services.ai_editor import analysis, director
-    from sutramotion.services.ai_editor.timeline import Timeline
+    from sutramotion.services.ai_editor.timeline import Profile, Timeline
 
     selected = payload.get("clip_id")
     model = plan and payload.get("mode") == "model"
@@ -145,9 +145,11 @@ def _edit_job(store: Store, job_id: str, timeline, assets: dict, payload: dict, 
         if report is None:
             raise ValueError("Select one or more project videos to analyze")
         return report
+    if payload.get("plan_profile") is not None:
+        timeline = timeline.model_copy(update={"profile": Profile.model_validate(payload["plan_profile"])})
     seed = None
+    audio_id = payload.get("music_asset_id")
     if report and (not model or not timeline.duration_ms):
-        audio_id = payload.get("music_asset_id")
         beats = []
         if audio_id:
             asset = assets[audio_id]
@@ -175,13 +177,16 @@ def _edit_job(store: Store, job_id: str, timeline, assets: dict, payload: dict, 
             with stage(store.queue, job_id, "Execute checked director operations on a draft"):
                 result = director.model_plan(timeline, assets, payload.get("brief") or "Make a coherent edit using the supplied evidence.",
                                              depth=payload.get("depth", "fast"), selected=selected, evidence=evidence,
-                                             seed=Timeline.model_validate(seed["timeline"]) if seed else None)
+                                             seed=Timeline.model_validate(seed["timeline"]) if seed else None,
+                                             planner_model=payload.get("planner_model"), preserve_music_timing=bool(audio_id))
         except (RuntimeError, ValueError):
             if seed is None:
                 raise
             return {**seed, "director_fallback": "Local model could not supply a validated edit. Review the rules draft."}
         if report:
             result["evidence"] = report
+        if audio_id and seed:
+            result["beat_cuts"] = seed["beat_cuts"]
         return result
     if seed is None:
         raise ValueError("Select one or more project videos to build a highlight plan")

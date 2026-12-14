@@ -49,6 +49,7 @@ def _clip(clip: Clip, asset: dict, target: str, fps: int, *, derived: bool = Fal
     if derived:
         data.pop("id")
         data.pop("grade")
+        data.pop("hud_cleanup", None)
     name = asset.get("name", clip.asset_id)
     item = _item("Clip.2", name, source_range=_range(clip.source_in_ms, clip.duration_ms, fps), data=data)
     item["active_media_reference_key"] = _DEFAULT_MEDIA
@@ -141,6 +142,9 @@ def _loss_report(timeline: Timeline) -> list[dict]:
             if (clip.crop or clip.fit != "contain" or clip.opacity != 1 or clip.gain != 1 or clip.audio_stream
                     or clip.fade_in_ms or clip.fade_out_ms or clip.grade):
                 issues.append({"item_id": clip.id, "feature": "clip_effects", "detail": "Crop, fit, opacity, fades, color adjustments, gain and stream selection use SutraMotion metadata. Apply them manually or use the rendered MP4."})
+            if clip.hud_cleanup:
+                issues.append({"item_id": clip.id, "feature": "hud_cleanup",
+                               "detail": "FPV HUD cleanup uses SutraMotion metadata. Use the rendered MP4 to keep the effect."})
             if clip.speed != 1:
                 issues.append({"item_id": clip.id, "feature": "speed", "detail": "Constant speed uses OTIO LinearTimeWarp. Verify support in the receiving editor."})
     return issues
@@ -311,7 +315,8 @@ def _import_track(raw: dict, kind: Literal["video", "audio"], media_map: dict[st
         if type(original) is int and round(Fraction(original) / Fraction(str(speed))) == duration_ms:
             source_duration = original
         controls = {field: clip_data[field] for field in ("gain", "fit", "opacity", "crop", "audio_stream",
-                                                         "fade_in_ms", "fade_out_ms", "grade") if field in clip_data}
+                                                         "fade_in_ms", "fade_out_ms", "grade", "hud_cleanup")
+                    if field in clip_data}
         if not native and kind == "video":
             controls["gain"] = 0
         clip = Clip(id=_id(clip_data), asset_id=asset_id, start_ms=cursor, source_in_ms=source_ms,

@@ -22,7 +22,7 @@ function operations(item) {
     return [...general, ...(!picture ? timing : []),
         ...(['text', 'caption'].includes(item.kind) ? ['set_text', 'set_font', 'set_font_size', 'set_alignment'] : []),
         ...(['text', 'caption', 'shape', 'svg'].includes(item.kind) ? ['set_color'] : []),
-        ...(['text', 'shape', 'svg', 'image'].includes(item.kind) && !picture ? ['duplicate_object'] : []),
+        ...(['text', 'shape', 'svg', 'image', 'component', 'composition'].includes(item.kind) && !picture ? ['duplicate_object'] : []),
         ...(item.kind === 'composition' ? ['ungroup_objects'] : [])];
 }
 

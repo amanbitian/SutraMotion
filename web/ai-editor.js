@@ -11,6 +11,17 @@ const state = {
 };
 const chunksize = 8 * 1024 * 1024;
 const clipTypes = {video: 'Video', audio: 'Audio', caption: 'Captions'};
+const editPresets = {
+    cinematic: {name: 'Cinematic widescreen', profile: {width: 1920, height: 1080, fps: 60}, style: 'cinematic',
+        target: 75, sequence: 'source',
+        brief: 'Open on a wide establishing shot, vary camera height and distance, then finish on a longer wide hold. Keep the full original frame and original telemetry. Add no titles, captions or graphics.'},
+    reel: {name: 'Vertical beat reel', profile: {width: 1080, height: 1920, fps: 30}, style: 'reel',
+        target: 25, sequence: 'rank',
+        brief: 'Open with the strongest readable action. Favor distinct shots and clean motion across cuts. Use a vertical frame and keep the subject centered. Add no titles or graphics.'},
+    travel: {name: 'Travel montage', profile: {width: 1920, height: 1080, fps: 30}, style: 'travel',
+        target: 60, sequence: 'source',
+        brief: 'Show the place first, then alternate wide views and human-scale details. Favor smoother shots, a clear progression and a quiet closing image.'},
+};
 const ready = new Set(['failed', 'completed', 'cancelled', 'quarantined', 'interrupted']);
 const dialog = $('#editor-dialog');
 const dialogContent = $('#editor-dialog-content');
@@ -1058,6 +1069,10 @@ function renderInspector() {
             <option value="plan-rules">Propose an edit using motion rules</option>
             <option value="plan-model">Propose an edit using the local model</option>
           </select></label>
+          <label data-workflow-preset hidden>Edit preset <select name="workflow_preset" class="field" disabled>
+            <option value="">Custom · current output settings</option>${Object.entries(editPresets).map(([id, preset]) =>
+                `<option value="${id}">${preset.name}</option>`).join('')}
+          </select></label><p data-preset-summary class="edit-muted" hidden></p>
           <label data-workflow-source>Source <select name="asset_id" class="field"><option value="">No source selected</option>${options}</select></label>
           <fieldset data-task="visual"><legend>Motion analysis</legend>
             ${videos.length > 1 ? `<label>Additional videos (up to 3)
@@ -1086,6 +1101,7 @@ function renderInspector() {
             <label class="edit-check"><input type="checkbox" name="translate"> Translate to English</label>
           </fieldset>
           <fieldset data-task="plan-model" hidden><legend>Local model</legend>
+            <label>Model for this edit <select name="planner_model" class="field"><option value="">Workspace default</option></select></label>
             <label>Quality <select name="depth" class="field"><option value="fast">Fast</option><option value="professional">Professional</option><option value="studio">Studio</option></select></label>
             <label>Scope <select name="scope" class="field"><option value="timeline">Whole timeline</option><option value="clip" ${selection().clip ? '' : 'disabled'}>Selected clip</option></select></label>
             <label>Edit brief <textarea name="brief" class="field" maxlength="2500" rows="3" placeholder="Keep the opening reveal and tighten the cut."></textarea></label>
@@ -1126,6 +1142,8 @@ function renderInspector() {
     const asset = assetById(clip.asset_id);
     const {x, y, width, height} = clip.crop || {x: 0, y: 0, width: 1, height: 1};
     const sourceMax = asset?.kind === 'image' ? 3600 : (asset?.duration_ms ?? 14400000) / 1000;
+    const hudControls = track.kind === 'video' && asset?.kind === 'video' && !asset.rotation &&
+        asset.width >= 320 && asset.width * 9 === asset.height * 16;
     const targets = state.project.timeline.tracks.filter(item => item.id === track.id ||
         (!item.locked && (item.kind === track.kind || (item.kind === 'audio' && asset?.has_audio)
             || (item.kind === 'video' && ['video', 'image'].includes(asset?.kind)))));
@@ -1172,6 +1190,12 @@ function renderInspector() {
               <p class="edit-muted">Use fractions of the source frame.</p>
             </fieldset>
           </details>` : ''}
+        ${hudControls ? `<label>FPV HUD cleanup <select name="hud-cleanup" class="field">
+          <option value="">Keep original telemetry</option>
+          <option value="dji-centered" ${clip.hud_cleanup === 'dji-centered' ? 'selected' : ''}>Clean centered readout</option>
+          <option value="dji-right" ${clip.hud_cleanup === 'dji-right' ? 'selected' : ''}>Clean right-side readout</option>
+          </select></label>
+          <p class="edit-muted">DJI DVR presets. Check a rendered preview for softened detail behind the HUD.</p>` : ''}
         <div class="edit-actions-row"><button class="btn edit-button">Save clip</button>
           <button type="button" id="show-ripple-trim" class="btn edit-button">Ripple trim</button>
           <button type="button" id="show-speed-sections" class="btn edit-button">Speed sections</button></div>
@@ -1246,9 +1270,12 @@ async function saveProperties(form) {
                 current.grade = {brightness: Number(data.get('brightness')), contrast: Number(data.get('contrast')),
                     saturation: Number(data.get('saturation'))};
             }
+            if (data.has('hud-cleanup')) current.hud_cleanup = data.get('hud-cleanup') || null;
             if (target !== track.id) {
                 previousTrack.clips = previousTrack.clips.filter(item => item.id !== clip.id);
-                projectTrack(timeline, target).clips.push(current);
+                const nextTrack = projectTrack(timeline, target);
+                if (nextTrack.kind === 'audio') delete current.hud_cleanup;
+                nextTrack.clips.push(current);
             }
         });
         selectItem(target, clip.id, false);
@@ -1284,9 +1311,13 @@ function syncWorkflow(form) {
     form.elements.asset_id.disabled = kind === 'plan-model' && !seedModel;
     form.querySelector('[data-model-vision]').hidden = seedModel;
     updateVisionControls(form);
+    const presets = form.querySelector('[data-workflow-preset]');
+    presets.hidden = !(seedModel || (kind === 'plan-rules' && !timelineEnd()));
+    form.elements.workflow_preset.disabled = presets.hidden;
+    updatePresetSummary(form);
     const music = form.querySelector('[data-music-source]');
     if (music) {
-        music.hidden = kind !== 'plan-rules';
+        music.hidden = presets.hidden;
         music.querySelector('select').disabled = music.hidden;
     }
     const ranges = form.querySelector('[data-flight-ranges]');
@@ -1294,8 +1325,52 @@ function syncWorkflow(form) {
     ranges.querySelectorAll('textarea').forEach(control => { control.disabled = ranges.hidden; });
     const hint = form.querySelector('[data-workflow-hint]');
     hint.textContent = kind === 'plan-rules' ? 'Assemble highlights into a blank timeline. For an existing edit, use visual highlight analysis and add a highlight track.'
-        : seedModel ? 'Choose up to four sources for the starting draft. Leave the source list empty to use the first four imported videos.' : '';
+        : seedModel ? 'Choose up to four videos. A soundtrack sets the cut timing before the model refines the shots.' : '';
     hint.hidden = !hint.textContent;
+    if (kind === 'plan-model') listWorkflowModels(form);
+}
+
+function updatePresetSummary(form) {
+    const summary = form.querySelector('[data-preset-summary]');
+    const select = form.elements.workflow_preset;
+    const preset = editPresets[select.value];
+    summary.hidden = select.disabled || !preset;
+    if (preset) {
+        const {width, height, fps} = preset.profile;
+        summary.textContent = `${width} × ${height} · ${fps} fps · ${preset.target}s starting target. Output settings apply with the proposal.`;
+    }
+}
+
+function applyWorkflowPreset(form) {
+    const preset = editPresets[form.elements.workflow_preset.value];
+    if (preset) {
+        form.elements.style.value = preset.style;
+        form.elements.target.value = preset.target;
+        form.elements.sequence.value = preset.sequence;
+        if (!form.elements.brief.value.trim() || form.elements.brief.value === form.dataset.presetBrief) {
+            form.elements.brief.value = preset.brief;
+            form.dataset.presetBrief = preset.brief;
+        }
+    }
+    updatePresetSummary(form);
+}
+
+async function listWorkflowModels(form) {
+    const select = form.elements.planner_model;
+    if (select.dataset.loading) return;
+    select.dataset.loading = 'true';
+    try {
+        const status = await api('/api/llm');
+        const selected = select.value;
+        select.replaceChildren(new Option(status.model ? `Workspace default · ${status.model}` : 'Workspace default', ''));
+        for (const model of status.models || []) select.add(new Option(model.id, model.id));
+        if ([...select.options].some(option => option.value === selected)) select.value = selected;
+        if (!status.connected) select.title = 'Connect Dual GPU Studio in Settings to choose an installed model.';
+    } catch {
+        select.title = 'The local model catalog could not be loaded. Check Studio settings.';
+    } finally {
+        delete select.dataset.loading;
+    }
 }
 
 function updateVisionControls(form) {
@@ -1349,6 +1424,7 @@ async function runWorkflow(form) {
         options.brief = (data.get('brief') || '').trim();
         if (!options.brief) throw new Error('Enter an edit brief first.');
         options.depth = data.get('depth');
+        if (data.get('planner_model')) options.planner_model = data.get('planner_model');
         if (data.get('scope') === 'clip') {
             const clip = selection().clip;
             if (!clip) throw new Error('Select a clip before proposing a clip-scoped edit.');
@@ -1365,7 +1441,9 @@ async function runWorkflow(form) {
             delete options.asset_id;
             options.asset_ids = sources;
         }
-        if (mode === 'rules' && data.get('music_asset_id')) options.music_asset_id = data.get('music_asset_id');
+        if (mode && data.get('music_asset_id')) options.music_asset_id = data.get('music_asset_id');
+        const preset = editPresets[data.get('workflow_preset')];
+        if (mode && preset) options.plan_profile = preset.profile;
     }
     if (data.has('vision')) options.vision = true;
     if (kind === 'transcribe') {
@@ -1726,6 +1804,8 @@ function renderJobResult(job) {
         return `<details data-result="${escaped}"><summary>Edit proposal</summary>
           ${result.summary ? `<p class="edit-muted">${escapeHTML(result.summary)}</p>` : ''}
           ${result.director_fallback ? `<p class="edit-muted">${escapeHTML(result.director_fallback)}</p>` : ''}
+          ${result.planner_model ? `<p class="edit-muted">Model · ${escapeHTML(result.planner_model)}</p>` : ''}
+          ${result.evidence?.music ? `<p class="edit-muted">Music · ${result.beat_cuts?.length || 0} cuts matched to nearby audio onsets</p>` : ''}
           ${describeVision(result.evidence?.vision)}
           ${result.timeline ? `<button type="button" class="btn edit-button" data-apply-job="${escaped}"
            ${job.revision !== state.project.revision ? 'disabled title="Create a proposal from the current revision"' : ''}>Review proposal</button>` : ''}
@@ -2134,7 +2214,10 @@ $('#scrubber').addEventListener('input', event => setPlayhead(Number(event.targe
 $('#diagnostics-details').addEventListener('toggle', event => { if (event.target.open) renderDiagnostics(); });
 
 $('#inspector-content').addEventListener('change', event => {
-    if (event.target.form?.id === 'workflow-form' && event.target.name === 'kind') syncWorkflow(event.target.form);
+    if (event.target.form?.id === 'workflow-form') {
+        if (event.target.name === 'kind') syncWorkflow(event.target.form);
+        if (event.target.name === 'workflow_preset') applyWorkflowPreset(event.target.form);
+    }
     if (event.target.id !== 'profile-preset' || !event.target.value) return;
     const [width, height] = event.target.value.split(',');
     event.target.form.elements.width.value = width;

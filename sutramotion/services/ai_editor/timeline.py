@@ -14,6 +14,8 @@ from pydantic import (
     model_validator,
 )
 
+from sutramotion.services.ai_editor.hud_cleanup import HudCleanup, supports_hud_cleanup
+
 MAX_TIME_MS = 4 * 60 * 60 * 1000
 ID = Annotated[str, StringConstraints(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
 Clock = Annotated[int, Field(strict=True, ge=0, le=MAX_TIME_MS)]
@@ -69,6 +71,14 @@ class Clip(Strict):
     crop: Crop | None = None
     grade: ColorGrade | None = None
     audio_stream: int = Field(default=0, strict=True, ge=0, le=15)
+    hud_cleanup: HudCleanup | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        document = handler(self)
+        if self.hud_cleanup is None:
+            document.pop("hud_cleanup", None)
+        return document
 
     @property
     def duration_ms(self) -> int:
@@ -124,6 +134,8 @@ class Track(Strict):
             raise ValueError("Caption tracks accept cues and media tracks accept clips")
         if self.kind != "video" and any(clip.grade for clip in self.clips):
             raise ValueError("Color adjustments require a video track")
+        if self.kind != "video" and any(clip.hud_cleanup for clip in self.clips):
+            raise ValueError("FPV HUD cleanup requires a video track")
         for spans in (self.clips, self.cues):
             spans.sort(key=lambda item: (item.start_ms, item.id))
             if any(first.end_ms > second.start_ms for first, second in pairwise(spans)):
@@ -204,6 +216,9 @@ class Timeline(Strict):
                     raise ValueError("Video tracks require video or image assets")
                 if track.kind == "audio" and not asset["has_audio"]:
                     raise ValueError("Audio tracks require an asset with audio")
+                if clip.hud_cleanup and (kind != "video" or asset.get("rotation")
+                                         or not supports_hud_cleanup(asset["width"], asset["height"])):
+                    raise ValueError("FPV HUD cleanup requires an upright 16:9 video of at least 320×180")
                 if kind == "image":
                     if clip.source_out_ms > 60 * 60 * 1000:
                         raise ValueError("Still image clip exceeds one hour")

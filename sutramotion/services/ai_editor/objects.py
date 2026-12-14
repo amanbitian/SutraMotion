@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Annotated, Literal
+from uuid import NAMESPACE_OID, uuid5
 
 from pydantic import Field, TypeAdapter, model_validator
 
@@ -200,7 +201,7 @@ def unsupported(obj):
         block.add("set_color")
     if obj.kind == "picture":
         block |= TIMING | {"add_animation", "update_animation", "duplicate_object", "remove_object"}
-    if obj.kind in {"caption", "composition"}:
+    if obj.kind == "caption":
         block.add("duplicate_object")
     if obj.kind != "composition":
         block.add("ungroup_objects")
@@ -379,15 +380,48 @@ def apply(timeline: Timeline, assets: dict, scope: Scope, edits: list[EditingOpe
             if op == "shift_object_timing":
                 item.start_ms += value
                 item.end_ms += value
+                children = item.children if isinstance(item, Group) else []
+                targets = {key, *(child.id for child in children)}
+                # Group child intervals are relative, but keyframes and component words use the timeline clock.
+                if extension.motion and value:
+                    for track in extension.motion.tracks:
+                        if track.target in targets:
+                            for frame in track.keys:
+                                frame.time_ms += value
+                for layer in children if isinstance(item, Group) else [item]:
+                    if isinstance(layer, Graphic) and layer.component:
+                        for word in layer.component.words:
+                            word.time_ms += value
             elif op == "set_object_start":
                 item.start_ms = value - offset
             else:
                 item.end_ms = value - offset
             scoped(item.start_ms + offset, item.end_ms + offset)
         elif op == "duplicate_object":
-            add(item.model_copy(deep=True, update={"id": value}), obj.parent, objects)
-            if key in extension.objects:
-                extension.objects[value] = style(extension, key).model_copy()
+            duplicate = item.model_copy(deep=True, update={"id": value})
+            copied_ids = {key: value}
+            if isinstance(duplicate, Group):
+                for child in duplicate.children:
+                    # Preview and commit replay the same patch independently.
+                    child_id = uuid5(NAMESPACE_OID, f"sutramotion:{value}:{child.id}").hex
+                    copied_ids[child.id] = child_id
+                    child.id = child_id
+            ids = set(copied_ids.values())
+            if len(ids) != len(copied_ids) or ids.intersection(objects):
+                raise ValueError("The new object ID is already in use")
+            add(duplicate, obj.parent, objects)
+            created.update(ids)
+            motion = extension.motion
+            for source, target in copied_ids.items():
+                if source in extension.objects:
+                    extension.objects[target] = extension.objects[source].model_copy()
+                if motion and source in motion.effects:
+                    motion.effects[target] = motion.effects[source].model_copy()
+            if motion:
+                motion.tracks.extend([
+                    track.model_copy(deep=True, update={"target": copied_ids[track.target]})
+                    for track in motion.tracks if track.target in copied_ids
+                ])
         elif op == "ungroup_objects":
             if (item.transform != Transform() or item.animation != "none" or style(extension, key) != ObjectStyle()
                     or any(layer_motion(extension.motion, key))):

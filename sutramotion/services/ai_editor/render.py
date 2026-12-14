@@ -22,10 +22,11 @@ from sutramotion.jobs.worker import JobRejected
 from sutramotion.media.ffmpeg import run_ffmpeg
 from sutramotion.media.loudness import measure
 from sutramotion.services.ai_editor import media
+from sutramotion.services.ai_editor.hud_cleanup import hud_filters
 from sutramotion.services.ai_editor.store import write_json
 from sutramotion.services.ai_editor.timeline import Clip, Cue, Profile, Timeline
 
-RENDER_VERSION = 7
+RENDER_VERSION = 8
 
 
 @dataclass(frozen=True)
@@ -139,6 +140,8 @@ def compile_graph(timeline: Timeline, assets: dict, source: Callable[[dict], Pur
                 raise ValueError("HDR source needs a local tone-mapped SDR copy for this renderer")
             filters = ([] if still else [f"trim=duration={seconds(source_length)}"])
             filters += [f"setpts=(PTS-STARTPTS)/{clip.speed:.9f}"]
+            if clip.hud_cleanup:
+                filters += hud_filters(clip.hud_cleanup, asset["width"], asset["height"])
             if clip.crop:
                 crop = clip.crop
                 filters += [f"crop=iw*{crop.width:.9f}:ih*{crop.height:.9f}:iw*{crop.x:.9f}:ih*{crop.y:.9f}"]
@@ -162,8 +165,10 @@ def compile_graph(timeline: Timeline, assets: dict, source: Callable[[dict], Pur
                         f"trim=duration={duration}", *fades(span, audio=False), f"setpts=PTS-STARTPTS+{seconds(span.start)}/TB"]
             if clip.opacity != 1:
                 filters += [f"colorchannelmixer=aa={clip.opacity:.9f}", "format=yuva420p"]
+            # Hold the last decoded frame inside the clip if its millisecond span
+            # ends between output frames. The interval below still gates the overlay.
             graph += [f"[{index}:{asset['video_index']}]{','.join(filters)}[v{index}]",
-                      (f"[{video}][v{index}]overlay=(W-w)/2:(H-h)/2:eof_action=pass:repeatlast=0:"
+                      (f"[{video}][v{index}]overlay=(W-w)/2:(H-h)/2:eof_action=repeat:repeatlast=1:"
                        f"enable='gte(t,{seconds(span.start)})*lt(t,{seconds(span.end)})'[out{index}]")]
             video = f"out{index}"
         audio_lengths = asset.get("audio_durations_ms", [])
